@@ -7,7 +7,7 @@
 ```
 
 Example structure:
-> "[Subject] trends [Month YYYY]–present: [dimension 1], [dimension 2], and [dimension 3]"
+> "[Subject] trends [Month YYYY]–[Month YYYY]: [dimension 1], [dimension 2], and [dimension 3]"
 
 Tip: Include the date range in the topic string itself: lane agents use it as a search anchor and are less likely to skip recent coverage.
 
@@ -55,7 +55,7 @@ When you run with `--brief-file`, these are passed through to both the lane prom
 |----------|--------|--------------|-------------------------|-----------------------------------|
 | shallow  | 3      | 5            | 300–400 words           | Quick orientation, narrow topics  |
 | standard | 5      | 10           | 700–900 words           | Most research briefs              |
-| deep     | 8      | 25           | 1800–2400 words, 5 sections | Broad or competitive topics    |
+| deep     | 8      | 25           | 1800–2400 words         | Broad or competitive topics       |
 
 ### Date anchor guide
 `--from` and `--to` each take a year; a month is ignored.
@@ -72,6 +72,6 @@ When you run with `--brief-file`, these are passed through to both the lane prom
 - `--brief-file` reads four sections and ignores the rest: topic string, sub-questions, lane directive, synthesis directive. Anything under another `##` heading is reported at submit time and reaches no model
 - A `_research-sweeper-stub.md` note is created before the sweep starts
 - Existing `summary-*`, `sources-*`, and lane files are protected unless you pass `--overwrite`
-- Re-run synthesis without new searches: `npx ts-node research-sweep.ts --re-synthesise [folder]`
+- Re-run synthesis without new searches: `./run-secure-sweep.sh --provider [provider] --re-synthesise [folder]`
 - Check batch status: `./list-batches.sh`
 - Resume manually: `./resume-batch.sh 1`

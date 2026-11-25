@@ -22,7 +22,7 @@ Ask the user one focused question if anything is ambiguous:
 - What depth? (default: standard)
 - What folder name? (kebab-case slug for Obsidian output)
 
-**Date handling:** Always use today's actual date (available via `currentDate` in system context) to derive both dates. Extract the year for `--to` (e.g. today is 19 April 2026 → `--to 2026`). Default `--from` to one year prior (e.g. `--from 2025`), but adjust based on the research topic: longer historical topics should go further back. Always include both `--from` and `--to` explicitly in every command so the CLI never prompts interactively. Write the date range in the topic string as calendar month + year (e.g. "April 2025–April 2026"). Never use bare "present".
+**Date handling:** Always use today's actual date (available via `currentDate` in system context) to derive both dates. Extract the year for `--to` (e.g. today is 19 April 2026 → `--to 2026`). Default `--from` to one year prior (e.g. `--from 2025`), but adjust based on the research topic: longer historical topics should go further back. Always include `--from` in every command (the CLI prompts for it otherwise, which stalls a non-interactive shell) and `--to` so the window is explicit. Write the date range in the topic string as calendar month + year (e.g. "April 2025–April 2026"). Never use bare "present".
 
 Only ask what you genuinely need. If the description is sufficient, proceed directly to drafting.
 
@@ -86,7 +86,7 @@ Add `--wait` to auto-resume when the batch finishes. Default provider is `claude
 ## Notes
 
 - Output lands in `$RESEARCH_SWEEPER_OUTPUT_DIR/[folder-slug]/` (defaults to `output/[folder-slug]/` in the repo)
-- Re-run synthesis: `npx ts-node research-sweep.ts --re-synthesise [folder-slug]`
+- Re-run synthesis: `./run-secure-sweep.sh --provider [provider] --re-synthesise [folder-slug]`
 - Check batches: `./list-batches.sh`; resume a finished batch with `./resume-batch.sh`
 ````
 
@@ -131,7 +131,7 @@ Add `--wait` to auto-resume when the batch finishes. Default provider is `claude
 - `--provider claude|openai|gemini` selects which provider runs the lanes + synthesis. Default is `claude`.
 - **Batch mode requires API-key auth.** The subscription / OAuth routes are sync-only and hard-fail in batch: `--openai-auth codex`, `--claude-auth claude-oauth`, `--gemini-auth gemini-oauth`. So "run it as a batch on provider X" always means provider X's API key (metered billing), never the subscription.
 - When both a provider's API key and its OAuth/subscription credential are present and no auth flag is given, the tool refuses to guess and throws, so pass the auth flag explicitly.
-- **Comparing providers is not a clean model comparison.** Lane search differs by route: Claude API forces `web_search_20250305` (`tool_choice: any`), the Claude Agent-SDK route uses a different `WebSearch` tool, and Gemini grounding cannot be forced. Source selection therefore diverges. The run records `authMode` in `runs/stats.json` so comparisons stay honest. Flag this confound to the user before they read provider A vs B as quality.
+- **Comparing providers is not a clean model comparison.** Lane search differs by route: Claude API lanes are given `web_search_20250305` and told to use it (tool use is forced only on models that accept a forced `tool_choice`, and a search call is never guaranteed), OpenAI API-key lanes force `web_search`, the Claude Agent-SDK route uses a different `WebSearch` tool, and Gemini grounding cannot be forced. Source selection therefore diverges. The run records `authMode` in `runs/stats.json` so comparisons stay honest. Flag this confound to the user before they read provider A vs B as quality.
 
 ### Step 3: Show the draft
 
@@ -154,7 +154,7 @@ Manual steps (run in your own terminal if needed):
 3. `--from [from] --to [to] --lanes [lanes] --depth [depth] --folder "[folder]"'`
 
 
-Confirm with `tmux ls`. Remind user to check `./list-batches.sh` to monitor. Add `--wait` to the command only when the user wants the job to auto-resume, with the default synthesis, on the API key. For a two-step plan where synthesis runs on a subscription route, launch without it and, if a waiter is running, stop it with `tmux kill-session -t sweep-[slug]` once "Batch submitted" appears.
+Without `--wait` the session ends as soon as the batch is submitted, so confirm with `./list-batches.sh`, not `tmux ls`, and remind the user to monitor it the same way. Add `--wait` to the command only when the user wants the job to auto-resume, with the default synthesis, on the API key. For a two-step plan where synthesis runs on a subscription route, launch without it; if a `--wait` session is already running, stop it with `tmux kill-session -t sweep-[slug]` once "Batch submitted" appears.
 
 **Cloud session (Claude subscription, sync, no batch discount):**
 
@@ -180,5 +180,5 @@ That fetches the branch and copies the folder into `RESEARCH_SWEEPER_OUTPUT_DIR`
 
 ## Reference
 
-- Tool behaviour, auth routes, lane models, and cost defaults: research-sweeper `CLAUDE.md`.
+- Tool behaviour, auth routes, lane models, and cost defaults: research-sweeper `AGENTS.md`.
 - Existing briefs to mirror for format: `prompts/*.md` in the repo.
