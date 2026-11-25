@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { rerunLanes, retryStubLanes } from "../cli/synthesis";
+import { capLaneSourcesByDepth, rerunLanes, retryStubLanes } from "../cli/synthesis";
 import type { LaneResult, ProviderAdapter, SweepConfig } from "../types";
 
 const source = { title: "S", url: "https://example.com/s", date: "2026", outlet: "Example", significance: "test" };
@@ -59,6 +59,18 @@ describe("rerunLanes", () => {
 
     expect(await rerunLanes(provider, config, [blogs, lane({ stub: true })], ["tech"])).toEqual([blogs, fresh]);
     expect(runLane).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a rerun lane's overlaps so cached lanes after it keep their sources", async () => {
+    const shared = { ...source, url: "https://example.com/shared" };
+    const own = { ...source, url: "https://example.com/own" };
+    const cached = lane({ lane: "blogs", label: "Blogs", sources: [shared] });
+    const { provider } = providerReturning(lane({ lane: "financial", sources: [shared, own] }));
+
+    const out = await rerunLanes(provider, config, [lane({ lane: "financial", stub: true }), cached], ["financial"]);
+
+    expect(out[0].sources).toEqual([own]);
+    expect(capLaneSourcesByDepth({ depth: "deep" } as SweepConfig, out)[1].sources).toEqual([shared]);
   });
 
   it("keeps the cached lane when the rerun is unusable", async () => {

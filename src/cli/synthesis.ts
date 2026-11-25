@@ -117,6 +117,14 @@ export async function retryStubLanes(provider: ProviderAdapter, config: SweepCon
 export async function rerunLanes(provider: ProviderAdapter, config: SweepConfig, laneResults: LaneResult[], names: Lane[]): Promise<LaneResult[]> {
   const unknown = names.filter((name) => !laneResults.some((result) => result.lane === name));
   if (unknown.length > 0) throw new Error(`--rerun-lanes: ${unknown.join(", ")} not in this run (lanes: ${laneResults.map((result) => result.lane).join(", ")})`);
+  // Cached lanes are already capped, so a fresh lane's uncapped list must not
+  // claim their URLs in the global dedup: they would lose sources with nothing
+  // left to backfill from. The fresh lane gives way instead.
+  const cachedUrls = new Set(
+    laneResults
+      .filter((result) => !names.includes(result.lane))
+      .flatMap((result) => result.sources.map((source) => source.url).filter(Boolean).map((url) => normaliseUrlKey(url)))
+  );
   return Promise.all(
     laneResults.map(async (result) => {
       if (!names.includes(result.lane)) return result;
@@ -125,7 +133,7 @@ export async function rerunLanes(provider: ProviderAdapter, config: SweepConfig,
         console.warn(`  [${result.label}] Warning: rerun did not produce a usable lane — keeping the cached one`);
         return result;
       }
-      return fresh;
+      return { ...fresh, sources: fresh.sources.filter((source) => !source.url || !cachedUrls.has(normaliseUrlKey(source.url))) };
     })
   );
 }
