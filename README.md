@@ -1,6 +1,6 @@
 # Research synthesis
 
-**Multi-lane agentic research harness that runs parallel Claude, OpenAI, and Gemini agents, synthesises Obsidian-ready markdown, and can score a finished sweep with an LLM judge.**
+**Multi-lane agentic research harness that runs parallel Claude, OpenAI, and Gemini agents and synthesises Obsidian-ready markdown.**
 
 ![Node](https://img.shields.io/badge/node-20%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) [![CI](https://github.com/aw-pr/research-sweeper/actions/workflows/ci.yml/badge.svg)](https://github.com/aw-pr/research-sweeper/actions/workflows/ci.yml) ![Status](https://img.shields.io/badge/status-usable-brightgreen)
 
@@ -8,7 +8,6 @@
 
 - Runs up to 6 parallel research lanes (`financial`, `frontier`, `academic`, `vc`, `blogs`, `tech`) as independent Claude, OpenAI, or Gemini agent calls. Claude API lanes are instructed to use web search and receive `web_search_20250305` plus a schema-submission tool under `tool_choice: any`; that forces some tool use, but does not independently guarantee a web-search invocation. Models that reject forced `tool_choice` (Sonnet 5.5, the deep-lane default, plus Opus 5.5, Fable 5.1, and any id not on the allowlist in `src/claude-capabilities.ts`) get `tool_choice: auto` plus a prompt instruction to call the tool instead. OpenAI API-key lanes force `web_search` via `tool_choice`; Gemini lanes use Google Search grounding (model-decided, not forced). Lane output is schema-enforced wherever the route can carry a schema (OpenAI api-key strict JSON schema, Codex SDK turn `outputSchema`, Claude api-key submission tool with `strict: true`); a tolerant parser covers the Claude OAuth and Gemini routes. Sources are URL-normalised and deduplicated globally across lanes before depth caps. `model_context` is empty for shallow sweeps and optional up to about 80/120 words for standard/deep. Each run records per-lane `parseModes` in `runs/stats.json`.
 - Synthesises lane outputs into a single Obsidian-ready summary plus a deduplicated sources file. Sweeps go through the Anthropic, OpenAI, and Gemini Batch APIs by default for cost reduction; `--sync` runs them immediately instead.
-- Scores a finished sweep with an LLM-as-judge harness using `claude-haiku-4-5-20251001` across coverage, source quality, synthesis, and relevance, and persists scores back to the run record. This is a separate `npm run eval` step; a sweep does not call the judge itself.
 
 ## Architecture
 
@@ -23,8 +22,6 @@ flowchart LR
     Orch --> L6[Lane: tech]
     L1 & L2 & L3 & L4 & L5 & L6 --> Synth[Synthesis Agent]
     Synth --> Out[Obsidian Markdown<br/>summary - sources - lanes]
-    Out -. npm run eval .-> Eval[LLM Judge<br/>claude-haiku]
-    Eval --> Stats[runs/stats.json<br/>with eval score]
 ```
 
 ## Built-in deep research vs this harness
@@ -35,7 +32,7 @@ flowchart LR
 | [Claude Managed Agents (beta)](https://platform.claude.com/docs/en/managed-agents/overview) and [Messages API web tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) | Programmatic building blocks for long-running Claude work with web search, fetch and code execution. |
 | [ChatGPT Deep Research / Responses API tooling](https://developers.openai.com/api/docs/guides/deep-research) | Autonomous planning and research across web, files, MCP and code. |
 
-Built-ins can replace ad-hoc one-off research and reduce custom orchestration. They do not replace this repository where named lanes, vendor-neutral Claude/OpenAI/Gemini comparison and routing, Obsidian artefacts, a source ledger, batch/recovery, cost and parse telemetry, and evaluation are requirements. Its core Node CLI and artifact format are OS-portable; the optional secure `.sh` helpers require a POSIX shell. This is a controlled multi-lane harness, not a wrapper around either vendor's native Deep Research or Research product.
+Built-ins can replace ad-hoc one-off research and reduce custom orchestration. They do not replace this repository where named lanes, vendor-neutral Claude/OpenAI/Gemini comparison and routing, Obsidian artefacts, a source ledger, batch/recovery, and cost and parse telemetry are requirements. Its core Node CLI and artifact format are OS-portable; the optional secure `.sh` helpers require a POSIX shell. This is a controlled multi-lane harness, not a wrapper around either vendor's native Deep Research or Research product.
 
 > **Checked 2026-07-28:** OpenAI's deep-research guide still names `o3-deep-research` and `o4-mini-deep-research`, while the [official deprecations page](https://developers.openai.com/api/docs/deprecations) says those slugs shut down on 2026-07-23 and recommends GPT-5.6 Sol. Check current model availability before implementing against the guide.
 
@@ -258,20 +255,6 @@ Estimates are recorded per run in `runs/stats.json`.
 
 Sync lane and synthesis calls retry 429/500/502/503/529 with backoff (2s/6s/18s, up to 3 retries) before degrading a lane; 429s honour the response's `retry-after` header. The SDK's own internal retry is disabled so the two layers don't multiply attempts.
 
-## Evaluation
-
-Each sweep can be scored by an LLM judge harness using `claude-haiku-4-5-20251001`. The judge reads the summary, sources, and original brief, and returns four 1-5 dimension scores (coverage, source quality, synthesis, relevance), an overall mean, a 2-3 sentence verdict, and a list of unverifiable factual flags. Scores are computed from a single API call per sweep and persisted onto the matching `runId` in `runs/stats.json`, or written to `runs/eval-<runId>.json` if no run record exists. Run it via:
-
-```bash
-ANTHROPIC_API_KEY=... npm run eval -- \
-  --summary path/to/summary-<slug>.md \
-  --sources path/to/sources-<slug>.md \
-  --brief path/to/brief.md \
-  --run-id <optional-run-id>
-```
-
-The eval CLI requires `ANTHROPIC_API_KEY` to be injected by the caller and exits non-zero if it is absent.
-
 ## Output files
 
 Each sweep writes to `<output-folder>/`:
@@ -282,7 +265,7 @@ Each sweep writes to `<output-folder>/`:
 | `summary-<slug>.md` | Synthesised cross-lane narrative with section headings; deep and standard sweeps also include a Mermaid `timeline` of dated milestones (granularity scaled to span; omitted on shallow sweeps or when fewer than three events are datable) |
 | `sources-<slug>.md` | Deduplicated, dated source list across all lanes |
 | `lanes/lane-<name>-<slug>.md` | Per-lane markdown with narrative and citations |
-| `lanes/lanes-<slug>.json` | Structured lane payload for re-synthesis and eval |
+| `lanes/lanes-<slug>.json` | Structured lane payload for re-synthesis |
 
 Existing `summary-*`, `sources-*`, and lane files are not overwritten unless `--overwrite` is passed. Re-synthesis is allowed to rewrite generated outputs.
 
