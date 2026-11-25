@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { retryStubLanes } from "../cli/batches";
+import { rerunLanes, retryStubLanes } from "../cli/synthesis";
 import type { LaneResult, ProviderAdapter, SweepConfig } from "../types";
 
 const source = { title: "S", url: "https://example.com/s", date: "2026", outlet: "Example", significance: "test" };
@@ -46,5 +46,31 @@ describe("retryStubLanes", () => {
     const provider = { runLane: vi.fn().mockRejectedValue(new Error("529 overloaded")) } as unknown as ProviderAdapter;
 
     expect(await retryStubLanes(provider, config, [stub])).toEqual([stub]);
+  });
+});
+
+describe("rerunLanes", () => {
+  const config = {} as SweepConfig;
+
+  it("swaps in only the named lane", async () => {
+    const blogs = lane({ lane: "blogs", label: "Blogs" });
+    const fresh = lane({ narrative: "fresh narrative" });
+    const { provider, runLane } = providerReturning(fresh);
+
+    expect(await rerunLanes(provider, config, [blogs, lane({ stub: true })], ["tech"])).toEqual([blogs, fresh]);
+    expect(runLane).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the cached lane when the rerun is unusable", async () => {
+    const cached = lane({ narrative: "cached" });
+    const { provider } = providerReturning(lane({ sources: [] }));
+
+    expect(await rerunLanes(provider, config, [cached], ["tech"])).toEqual([cached]);
+  });
+
+  it("rejects a lane that is not part of the run", async () => {
+    const { provider } = providerReturning(lane({}));
+
+    await expect(rerunLanes(provider, config, [lane({})], ["vc"])).rejects.toThrow(/not in this run/);
   });
 });

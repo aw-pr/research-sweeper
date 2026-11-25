@@ -9,7 +9,7 @@ import { loadJob } from "../jobs";
 import { normaliseUrlKey } from "../lane-schema";
 import { computeFileNames, writeOutput } from "../output";
 import { createProvider } from "../providers";
-import { LaneResult, Provider, ProviderAdapter, SweepConfig } from "../types";
+import { Lane, LaneResult, Provider, ProviderAdapter, SweepConfig } from "../types";
 import { AuthOverrides } from "./auth-flags";
 
 export function capLaneSourcesByDepth(config: SweepConfig, laneResults: LaneResult[]): LaneResult[] {
@@ -88,8 +88,51 @@ export function withBatchApiKeyAuth(config: SweepConfig, provider: Provider): Sw
   return config;
 }
 
+// A stub lane (see isLaneStub) is a model slip, not a provider failure, so the
+// batch reports it as succeeded and --resubmit-failed cannot see it. One
+// synchronous retry at collection time is cheaper than a synthesis built on a
+// missing lane; a second stub is kept, marked, for the summary warning.
+export async function retryStubLanes(provider: ProviderAdapter, config: SweepConfig, laneResults: LaneResult[]): Promise<LaneResult[]> {
+  return Promise.all(
+    laneResults.map(async (result) => {
+      if (!result.stub) return result;
+      console.log(`  [${result.label}] Retrying stub lane synchronously...`);
+      const retry = await provider.runLane(config, result.lane).catch((error: unknown) => {
+        console.warn(`  [${result.label}] Warning: stub retry failed: ${error}`);
+        return null;
+      });
+      if (!retry || retry.stub || retry.sources.length === 0) {
+        console.warn(`  [${result.label}] Warning: retry did not produce a usable lane — keeping the marked stub`);
+        return result;
+      }
+      return retry;
+    })
+  );
+}
+
+// Re-runs the named lanes synchronously and swaps them into a cached lane set,
+// so one bad lane does not need a scratch folder and a hand merge. A rerun that
+// comes back as a stub or without sources leaves the cached lane in place.
+export async function rerunLanes(provider: ProviderAdapter, config: SweepConfig, laneResults: LaneResult[], names: Lane[]): Promise<LaneResult[]> {
+  const unknown = names.filter((name) => !laneResults.some((result) => result.lane === name));
+  if (unknown.length > 0) throw new Error(`--rerun-lanes: ${unknown.join(", ")} not in this run (lanes: ${laneResults.map((result) => result.lane).join(", ")})`);
+  return Promise.all(
+    laneResults.map(async (result) => {
+      if (!names.includes(result.lane)) return result;
+      const fresh = await provider.runLane(config, result.lane);
+      if (fresh.stub || fresh.sources.length === 0) {
+        console.warn(`  [${result.label}] Warning: rerun did not produce a usable lane — keeping the cached one`);
+        return result;
+      }
+      return fresh;
+    })
+  );
+}
+
+
 export interface ModelOverrides {
   synthesisModel?: string;
+  rerunLanes?: Lane[];
 }
 
 export async function reSynthesise(folder: string, batchId?: string, authOverrides: AuthOverrides = {}, modelOverrides: ModelOverrides = {}): Promise<void> {
@@ -113,18 +156,24 @@ export async function reSynthesise(folder: string, batchId?: string, authOverrid
     const provider = createProvider(job.provider);
     config = { ...job.config, outputDir };
     provider.requireApiKey(collectionConfig);
-    lanes = capLaneSourcesByDepth(collectionConfig, await provider.collectBatchResults(batchId, collectionConfig.lanes, provider.getModels(collectionConfig, "batch").lane));
+    const collected = await provider.collectBatchResults(batchId, collectionConfig.lanes, provider.getModels(collectionConfig, "batch").lane);
+    lanes = capLaneSourcesByDepth(collectionConfig, await retryStubLanes(provider, collectionConfig, collected));
     source = `${job.provider} API (cached locally for future use)`;
   } else {
     throw new Error(`No lane cache found for "${folder}". Provide --from-batch <batchId> for pre-cache runs.`);
   }
 
-  lanes = capLaneSourcesByDepth(config, lanes);
   if (authOverrides.claudeAuth) config.claudeAuth = authOverrides.claudeAuth;
   if (authOverrides.geminiAuth) config.geminiAuth = authOverrides.geminiAuth;
   if (authOverrides.openaiAuth) config.openaiAuth = authOverrides.openaiAuth;
   if (modelOverrides.synthesisModel) config.synthesisModel = modelOverrides.synthesisModel;
   const provider = createProvider(config.provider);
+  const rerun = modelOverrides.rerunLanes ?? [];
+  if (rerun.length > 0) {
+    console.log(`Re-running lane(s): ${rerun.join(", ")}`);
+    lanes = await rerunLanes(provider, config, lanes, rerun);
+  }
+  lanes = capLaneSourcesByDepth(config, lanes);
   const files = computeFileNames(config.topic);
   const synthesisModel = provider.getModels(config, "sync").synthesis;
   console.log(`

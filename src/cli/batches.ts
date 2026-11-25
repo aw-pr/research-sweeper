@@ -8,35 +8,13 @@ import { defaultMinLanes } from "../lane-outcomes";
 import { computeFileNames, prepareOutputTarget, writeOutput } from "../output";
 import { getProvider } from "../providers";
 import { appendRunStats, buildRunStats, collectParseModes } from "../stats";
-import { LaneResult, ProviderAdapter, SweepConfig, SweepJob, TokenBreakdown } from "../types";
-import { capLaneSourcesByDepth, runSynthesisOptimised, withBatchApiKeyAuth } from "./synthesis";
+import { ProviderAdapter, SweepConfig, SweepJob, TokenBreakdown } from "../types";
+import { capLaneSourcesByDepth, retryStubLanes, runSynthesisOptimised, withBatchApiKeyAuth } from "./synthesis";
 
 export function getPollIntervalMs(rawArgs: string[]): number {
   const idx = rawArgs.indexOf("--poll");
   if (idx !== -1 && rawArgs[idx + 1]) return parseInt(rawArgs[idx + 1], 10) * 1000;
   return 30_000;
-}
-
-// A stub lane (see isLaneStub) is a model slip, not a provider failure, so the
-// batch reports it as succeeded and --resubmit-failed cannot see it. One
-// synchronous retry at collection time is cheaper than a synthesis built on a
-// missing lane; a second stub is kept, marked, for the summary warning.
-export async function retryStubLanes(provider: ProviderAdapter, config: SweepConfig, laneResults: LaneResult[]): Promise<LaneResult[]> {
-  return Promise.all(
-    laneResults.map(async (result) => {
-      if (!result.stub) return result;
-      console.log(`  [${result.label}] Retrying stub lane synchronously...`);
-      const retry = await provider.runLane(config, result.lane).catch((error: unknown) => {
-        console.warn(`  [${result.label}] Warning: stub retry failed: ${error}`);
-        return null;
-      });
-      if (!retry || retry.stub || retry.sources.length === 0) {
-        console.warn(`  [${result.label}] Warning: retry did not produce a usable lane — keeping the marked stub`);
-        return result;
-      }
-      return retry;
-    })
-  );
 }
 
 export async function resumeBatch(batchId: string): Promise<void> {

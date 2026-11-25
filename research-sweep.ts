@@ -11,7 +11,7 @@ import { classifyLaneOutcomes, defaultMinLanes } from "./src/lane-outcomes";
 import { computeFileNames, prepareOutputTarget, writeOutput } from "./src/output";
 import { getProvider } from "./src/providers";
 import { appendRunStats, buildRunStats, collectParseModes, displayStats, warnUnpricedModels } from "./src/stats";
-import { LaneResult, Provider, SweepConfig, SweepJob, TokenBreakdown } from "./src/types";
+import { Lane, LaneResult, Provider, SweepConfig, SweepJob, TokenBreakdown } from "./src/types";
 import { applyAuthFlag, parseAuthOverrides } from "./src/cli/auth-flags";
 import { getPollIntervalMs, listBatches, resumeBatch, resubmitFailedBatch, waitAllBatches } from "./src/cli/batches";
 import { capLaneSourcesByDepth, reSynthesise } from "./src/cli/synthesis";
@@ -200,6 +200,7 @@ async function main(): Promise<void> {
     };
     await reSynthesise(folder, fromBatchIndex !== -1 ? rawArgs[fromBatchIndex + 1] : undefined, parseAuthOverrides(rawArgs), {
       synthesisModel: valueAfter("--synthesis-model"),
+      rerunLanes: (valueAfter("--rerun-lanes") ?? "").split(",").map((lane) => lane.trim()).filter(Boolean) as Lane[],
     });
     return;
   }
