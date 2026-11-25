@@ -53,8 +53,9 @@ npm run sweep:secure -- --topic "…" --brief-file prompts/x.md \
 | List / poll batches | `./list-batches.sh` |
 | Collect a finished batch | `./run-secure-sweep.sh --resume <id> --provider <claude\|openai\|gemini>` |
 | List completed sweeps + token cost | `npx ts-node research-sweep.ts --stats` |
-| Re-synthesise from cached lanes (no re-fetch) | `./run-secure-sweep.sh --provider <p> --re-synthesise <folder>` |
-| Re-run a stub or thin lane, then re-synthesise | `./run-secure-sweep.sh --provider <p> --re-synthesise <folder> --rerun-lanes <lane[,lane]>` |
+| Re-synthesise from cached lanes (no re-fetch) | `./run-secure-sweep.sh --provider claude --claude-auth api-key --re-synthesise <folder>` |
+| Re-run a stub or thin lane, then re-synthesise | `./run-secure-sweep.sh --provider claude --claude-auth api-key --re-synthesise <folder> --rerun-lanes <lane[,lane]>` |
+| The same for an OpenAI or Gemini folder | swap in `--provider openai --openai-auth api-key` or `--provider gemini --gemini-auth api-key`; the explicit auth flag stops detection refusing to guess when a subscription credential is also present |
 | Collect API batch and re-synthesise on subscription auth | `./run-secure-sweep.sh --provider openai --re-synthesise <folder> --from-batch <id> --openai-auth codex` |
 | Auth check | `npm run auth:check` (or `npm run auth:check:secure`) |
 

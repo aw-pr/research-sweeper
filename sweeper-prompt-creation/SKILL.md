@@ -86,7 +86,7 @@ Add `--wait` to auto-resume when the batch finishes. Default provider is `claude
 ## Notes
 
 - Output lands in `$RESEARCH_SWEEPER_OUTPUT_DIR/[folder-slug]/` (defaults to `output/[folder-slug]/` in the repo)
-- Re-run synthesis: `./run-secure-sweep.sh --provider [provider] --re-synthesise [folder-slug]`
+- Re-run synthesis: `./run-secure-sweep.sh --provider claude --claude-auth api-key --re-synthesise [folder-slug]` (for an OpenAI folder: `--provider openai --openai-auth api-key`)
 - Check batches: `./list-batches.sh`; resume a finished batch with `./resume-batch.sh`
 ````
 

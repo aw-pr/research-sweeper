@@ -72,6 +72,6 @@ When you run with `--brief-file`, these are passed through to both the lane prom
 - `--brief-file` reads four sections and ignores the rest: topic string, sub-questions, lane directive, synthesis directive. Anything under another `##` heading is reported at submit time and reaches no model
 - A `_research-sweeper-stub.md` note is created before the sweep starts
 - Existing `summary-*`, `sources-*`, and lane files are protected unless you pass `--overwrite`
-- Re-run synthesis without new searches: `./run-secure-sweep.sh --provider [provider] --re-synthesise [folder]`
+- Re-run synthesis without new searches: `./run-secure-sweep.sh --provider claude --claude-auth api-key --re-synthesise [folder]` (for an OpenAI folder: `--provider openai --openai-auth api-key`)
 - Check batch status: `./list-batches.sh`
 - Resume manually: `./resume-batch.sh 1`
