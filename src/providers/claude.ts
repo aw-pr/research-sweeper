@@ -173,6 +173,12 @@ export function buildLaneRequestParams(config: SweepConfig, lane: Lane): Record<
 // thinking config or budget_tokens, and omitting it runs adaptive thinking.
 export const SYNTHESIS_EFFORT = "high";
 
+// Thinking is billed inside output_tokens; this is the share of the output cap
+// it consumed, which is what explains a synthesis truncated well short of its
+// word target.
+export function claudeThinkingTokens(usage: unknown): number {
+  return (usage as { output_tokens_details?: { thinking_tokens?: number } } | null)?.output_tokens_details?.thinking_tokens ?? 0;
+}
 
 export function buildSynthesisRequestParams(config: SweepConfig, laneResults: LaneResult[], sourcesName: string, model: string): Record<string, unknown> {
   return {
@@ -307,7 +313,7 @@ export class ClaudeProvider implements ProviderAdapter {
     return mode === "api_key" ? this.runLaneViaApi(config, lane) : this.runLaneViaClaudeOAuth(config, lane);
   }
 
-  async runSynthesis(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number }> {
+  async runSynthesis(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number; reasoningOut?: number }> {
     const mode = this.resolveAuthMode(config);
     return mode === "api_key"
       ? this.runSynthesisViaApi(config, laneResults, sourcesName)
@@ -430,7 +436,7 @@ export class ClaudeProvider implements ProviderAdapter {
     }
   }
 
-  private async runSynthesisViaApi(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number }> {
+  private async runSynthesisViaApi(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number; reasoningOut?: number }> {
     const client = this.getClient();
     console.log("\n  [Synthesis] Assembling research brief...");
     const params = buildSynthesisRequestParams(config, laneResults, sourcesName, this.getModels(config, "sync").synthesis);
@@ -446,11 +452,13 @@ export class ClaudeProvider implements ProviderAdapter {
       console.warn("  [Synthesis] Warning: response truncated at max_tokens — synthesis incomplete");
       markdown = appendSynthesisTruncationWarning(markdown);
     }
-    console.log(`  [Synthesis] Complete (${response.usage.input_tokens.toLocaleString()} in / ${response.usage.output_tokens.toLocaleString()} out)`);
-    return { markdown, tokensIn: response.usage.input_tokens, tokensOut: response.usage.output_tokens };
+    const reasoningOut = claudeThinkingTokens(response.usage);
+    const reasoningLabel = reasoningOut ? `, ${reasoningOut.toLocaleString()} thinking` : "";
+    console.log(`  [Synthesis] Complete (${response.usage.input_tokens.toLocaleString()} in / ${response.usage.output_tokens.toLocaleString()} out${reasoningLabel})`);
+    return { markdown, tokensIn: response.usage.input_tokens, tokensOut: response.usage.output_tokens, reasoningOut };
   }
 
-  private async runSynthesisViaClaudeOAuth(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number }> {
+  private async runSynthesisViaClaudeOAuth(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number; reasoningOut?: number }> {
     console.log("\n  [Synthesis] Assembling research brief (claude-oauth)...");
     const query = await this.getQueryFn();
     const model = this.getModels(config, "sync").synthesis;
@@ -518,7 +526,7 @@ export class ClaudeProvider implements ProviderAdapter {
     return batch.id;
   }
 
-  async collectBatchSynthesisResult(batchId: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number }> {
+  async collectBatchSynthesisResult(batchId: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number; reasoningOut?: number }> {
     if (this.authMode === "claude_oauth") {
       requireApiKeyModeOrThrow("claude", this.authMode);
     }
@@ -535,7 +543,7 @@ export class ClaudeProvider implements ProviderAdapter {
           console.warn("  [Synthesis] Warning: batch response truncated at max_tokens — synthesis incomplete");
           markdown = appendSynthesisTruncationWarning(markdown);
         }
-        return { markdown, tokensIn: message.usage.input_tokens, tokensOut: message.usage.output_tokens };
+        return { markdown, tokensIn: message.usage.input_tokens, tokensOut: message.usage.output_tokens, reasoningOut: claudeThinkingTokens(message.usage) };
       }
     }
     throw new Error("Synthesis batch result not found or failed");
@@ -608,6 +616,7 @@ export class ClaudeProvider implements ProviderAdapter {
         searchesFired,
         cacheCreateIn,
         cacheReadIn,
+        reasoningOut: claudeThinkingTokens(message.usage),
         truncated,
         harvestedSources: harvestClaudeSearchSources(content),
       }));
