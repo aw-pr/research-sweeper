@@ -1,0 +1,4 @@
+# Shell scripts and git hooks must keep LF endings; a CRLF checkout breaks the
+# shebang line and `set -o pipefail`.
+*.sh text eol=lf
+scripts/git-hooks/* text eol=lf
