@@ -174,6 +174,17 @@ describe("assembleLaneResult stub detection", () => {
     expect(result.parseMode).toBe("clean");
   });
 
+  it("marks a long, sourced narrative that still ends inside an unclosed cite tag", () => {
+    const narrative = `${"word ".repeat(200)}the report says <cite index="4-4">AI amplifies existing strengths`;
+    const result = assembleLaneResult("frontier", definition, { ...base, rawText: laneJson(narrative, 3) });
+    expect(result.stub).toBe(true);
+  });
+
+  it("leaves a narrative whose cite tags are all closed unmarked", () => {
+    const narrative = `${"word ".repeat(200)}<cite index="1-1">a quoted finding</cite> and more prose.`;
+    expect(assembleLaneResult("frontier", definition, { ...base, rawText: laneJson(narrative, 3) }).stub).toBeUndefined();
+  });
+
   it("marks a short narrative with no model-reported sources even when search results were harvested", () => {
     const result = assembleLaneResult("frontier", definition, {
       ...base,

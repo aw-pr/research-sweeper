@@ -26,8 +26,11 @@ export async function retryStubLanes(provider: ProviderAdapter, config: SweepCon
     laneResults.map(async (result) => {
       if (!result.stub) return result;
       console.log(`  [${result.label}] Retrying stub lane synchronously...`);
-      const retry = await provider.runLane(config, result.lane);
-      if (retry.stub || retry.sources.length === 0) {
+      const retry = await provider.runLane(config, result.lane).catch((error: unknown) => {
+        console.warn(`  [${result.label}] Warning: stub retry failed: ${error}`);
+        return null;
+      });
+      if (!retry || retry.stub || retry.sources.length === 0) {
         console.warn(`  [${result.label}] Warning: retry did not produce a usable lane — keeping the marked stub`);
         return result;
       }

@@ -40,4 +40,11 @@ describe("retryStubLanes", () => {
 
     expect(await retryStubLanes(provider, config, [stub])).toEqual([stub]);
   });
+
+  it("keeps the marked stub when the retry throws, without failing the run", async () => {
+    const stub = lane({ stub: true, narrative: "cut" });
+    const provider = { runLane: vi.fn().mockRejectedValue(new Error("529 overloaded")) } as unknown as ProviderAdapter;
+
+    expect(await retryStubLanes(provider, config, [stub])).toEqual([stub]);
+  });
 });
