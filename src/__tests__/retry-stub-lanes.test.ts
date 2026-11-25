@@ -86,3 +86,21 @@ describe("rerunLanes", () => {
     await expect(rerunLanes(provider, config, [lane({})], ["vc"])).rejects.toThrow(/not in this run/);
   });
 });
+
+describe("capLaneSourcesByDepth URL cleaning", () => {
+  it("strips session and campaign parameters from stored URLs, including ones glued to the path", () => {
+    const urls = [
+      "https://a.example/post&gsessionid=abc123",
+      "https://b.example/post?utm_source=x&id=7",
+      "https://c.example/post?id=7&utm_medium=y#top",
+      "https://d.example/post?gclid=z",
+    ];
+    const [result] = capLaneSourcesByDepth({ depth: "deep" } as SweepConfig, [lane({ sources: urls.map((url) => ({ ...source, url })) })]);
+    expect(result.sources.map((s) => s.url)).toEqual([
+      "https://a.example/post",
+      "https://b.example/post?id=7",
+      "https://c.example/post?id=7#top",
+      "https://d.example/post",
+    ]);
+  });
+});

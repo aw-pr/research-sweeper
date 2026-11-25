@@ -147,6 +147,18 @@ export function normaliseUrlKey(url: string): string {
   }
 }
 
+// Session and campaign parameters that search results sometimes carry. They
+// can arrive glued to the path with "&" and no "?", so this works on the raw
+// string and leaves every other parameter alone.
+const TRACKING_PARAM = /([?&])(?:gsessionid|gclid|fbclid|utm_[a-z0-9_]+)=[^&#]*/gi;
+
+export function stripTrackingParams(url: string): string {
+  return url
+    .replace(TRACKING_PARAM, (_match, separator: string) => (separator === "?" ? "?" : ""))
+    .replace(/\?&/, "?")
+    .replace(/\?(?=#|$)/, "");
+}
+
 function outletFromUrl(url: string): string | undefined {
   try {
     return new URL(url).hostname.replace(/^www\./, "");

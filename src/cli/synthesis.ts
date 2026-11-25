@@ -6,7 +6,7 @@ import * as path from "path";
 import { DEPTH_CONFIG } from "../config";
 import { researchRoot } from "../env";
 import { loadJob } from "../jobs";
-import { normaliseUrlKey } from "../lane-schema";
+import { normaliseUrlKey, stripTrackingParams } from "../lane-schema";
 import { computeFileNames, writeOutput } from "../output";
 import { createProvider } from "../providers";
 import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes } from "../stats";
@@ -18,6 +18,7 @@ export function capLaneSourcesByDepth(config: SweepConfig, laneResults: LaneResu
   const seenUrls = new Set<string>();
   return laneResults.map((result) => {
     const sources = result.sources
+      .map((source) => (source.url ? { ...source, url: stripTrackingParams(source.url) } : source))
       .filter((source) => {
         if (!source.url) return true;
         const key = normaliseUrlKey(source.url);
