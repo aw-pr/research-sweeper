@@ -126,7 +126,7 @@ placeholders there), then re-run:
 // dedicated output folder so `--resume <newBatchId>` can never clobber the
 // original run's already-written summary/sources/lane files. Combining the
 // two runs is left to the user (see the guidance printed here and in
-// resumeBatch) rather than an automatic merge — see CLAUDE.md.
+// resumeBatch) rather than an automatic merge — see AGENTS.md.
 export async function resubmitFailedBatch(batchId: string): Promise<void> {
   const job = loadJob(batchId);
   const provider = getProvider(job.provider);
