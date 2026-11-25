@@ -11,8 +11,6 @@ export function codexAuthFile(): string {
   return path.join(process.env.CODEX_HOME || path.join(os.homedir(), ".codex"), "auth.json");
 }
 
-export const CODEX_AUTH_FILE = codexAuthFile();
-
 export function hasClaudeOAuthToken(): boolean {
   // The Agent SDK reads CLAUDE_CODE_OAUTH_TOKEN from env. On macOS the `claude`
   // CLI stores credentials in the keychain rather than a flat file, so the env

@@ -52,8 +52,6 @@ const AUTH_FLAGS: Record<string, AuthFlagSpec> = {
   },
 };
 
-export const AUTH_FLAG_NAMES = Object.keys(AUTH_FLAGS);
-
 // Applies one auth flag to the overrides object. Returns false when the flag
 // is not an auth flag; throws on an unrecognised value.
 export function applyAuthFlag(overrides: AuthOverrides, flag: string, raw: string | undefined): boolean {
