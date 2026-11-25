@@ -41,7 +41,7 @@ for ((i = 1; i <= $#; i++)); do
     next=$((i + 1))
     if [[ $next -le $# ]]; then
       case "${!next}" in
-        gemini-oauth|gemini_oauth)
+        gemini-oauth|gemini_oauth|oauth)
           gemini_oauth=1
           ;;
       esac
