@@ -7,3 +7,4 @@
 export OP_REF_ANTHROPIC_API_KEY="op://YOUR_VAULT/anthropic-api-key/credential"
 export OP_REF_OPENAI_API_KEY="op://YOUR_VAULT/openai-api-key/credential"
 export OP_REF_CLAUDE_CODE_OAUTH_TOKEN="op://YOUR_VAULT/claude-oauth-token/credential"
+export OP_REF_GEMINI_API_KEY="op://YOUR_VAULT/gemini-api-key/credential"
