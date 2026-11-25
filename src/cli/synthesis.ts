@@ -9,7 +9,7 @@ import { loadJob } from "../jobs";
 import { normaliseUrlKey } from "../lane-schema";
 import { computeFileNames, writeOutput } from "../output";
 import { createProvider } from "../providers";
-import { appendRunStats, buildRunStats, collectParseModes } from "../stats";
+import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes } from "../stats";
 import { Lane, LaneResult, Provider, ProviderAdapter, SweepConfig, TokenBreakdown } from "../types";
 import { AuthOverrides } from "./auth-flags";
 
@@ -201,6 +201,7 @@ Source:   ${source}
   const rerunResults = lanes.filter((lane) => rerun.includes(lane.lane));
   const lanesIn = rerunResults.reduce((sum, lane) => sum + lane.tokensIn, 0);
   const lanesOut = rerunResults.reduce((sum, lane) => sum + lane.tokensOut, 0);
+  const rerunSearchCalls = claudeWebSearchCalls(config, provider.getAuthMode?.() ?? null, rerunResults);
   const tokens: TokenBreakdown = {
     lanesIn,
     lanesOut,
@@ -211,6 +212,7 @@ Source:   ${source}
     cacheCreateIn: rerunResults.reduce((sum, lane) => sum + (lane.cacheCreateIn || 0), 0),
     cacheReadIn: rerunResults.reduce((sum, lane) => sum + (lane.cacheReadIn || 0), 0),
     reasoningOut: rerunResults.reduce((sum, lane) => sum + (lane.reasoningOut || 0), 0) + (synthesis.reasoningOut || 0),
+    ...(rerunSearchCalls !== undefined ? { claudeWebSearchCalls: rerunSearchCalls } : {}),
   };
   appendRunStats({
     ...buildRunStats(config, "sync", null, null, tokens, [output.summaryPath, output.sourcesPath, ...output.lanesPaths], provider.getAuthMode?.() ?? undefined, collectParseModes(lanes), synthesis.batched),

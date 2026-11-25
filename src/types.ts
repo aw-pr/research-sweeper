@@ -140,6 +140,9 @@ export interface TokenBreakdown {
   // Number of OpenAI web_search calls. Absent means unavailable, rather than
   // zero, so cost reporting can state that tool fees were not observed.
   openaiWebSearchCalls?: number;
+  // Claude API-key web_search calls, billed per search on top of tokens.
+  // Absent on the OAuth route, where searches draw on the subscription.
+  claudeWebSearchCalls?: number;
 }
 
 export interface RunStats {

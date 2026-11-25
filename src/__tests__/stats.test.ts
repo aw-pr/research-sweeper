@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as os from "os";
 import * as path from "path";
-import { buildRunStats, computeRunCost, generateRunId, toHomeRelative } from "../stats";
+import { buildRunStats, claudeWebSearchCalls, computeRunCost, generateRunId, toHomeRelative } from "../stats";
 import type { SweepConfig, TokenBreakdown, ProviderModels } from "../types";
 
 const baseTokens: TokenBreakdown = {
@@ -356,5 +356,28 @@ describe("generateRunId", () => {
     expect(slug).toMatch(/^[a-z0-9-]+$/);
     expect(slug.startsWith("-")).toBe(false);
     expect(slug.endsWith("-")).toBe(false);
+  });
+});
+
+describe("Claude web search fees", () => {
+  const claudeConfig = { provider: "claude", noSearch: false } as SweepConfig;
+  const laneWith = (searchesFired?: number) => ({ searchesFired }) as unknown as import("../types").LaneResult;
+
+  it("adds a per-search fee that the batch discount does not touch", () => {
+    const withSearches = { ...baseTokens, claudeWebSearchCalls: 64 };
+    expect(computeRunCost("claude", withSearches, haikuModels, false)).toBeCloseTo(7.0 + 0.64, 6);
+    expect(computeRunCost("claude", withSearches, haikuModels, true)).toBeCloseTo(3.5 + 0.64, 6);
+  });
+
+  it("counts searches only on the API-key route", () => {
+    const lanes = [laneWith(8), laneWith(12)];
+    expect(claudeWebSearchCalls(claudeConfig, "api_key", lanes)).toBe(20);
+    expect(claudeWebSearchCalls(claudeConfig, "claude_oauth", lanes)).toBeUndefined();
+    expect(claudeWebSearchCalls({ ...claudeConfig, provider: "openai" }, "api_key", lanes)).toBeUndefined();
+  });
+
+  it("reports zero under --no-search and unknown when a lane has no count", () => {
+    expect(claudeWebSearchCalls({ ...claudeConfig, noSearch: true }, "api_key", [laneWith(undefined)])).toBe(0);
+    expect(claudeWebSearchCalls(claudeConfig, "api_key", [laneWith(8), laneWith(undefined)])).toBeUndefined();
   });
 });

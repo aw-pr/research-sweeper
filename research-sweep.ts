@@ -10,7 +10,7 @@ import { saveJob } from "./src/jobs";
 import { classifyLaneOutcomes, defaultMinLanes } from "./src/lane-outcomes";
 import { computeFileNames, prepareOutputTarget, writeOutput } from "./src/output";
 import { getProvider } from "./src/providers";
-import { appendRunStats, buildRunStats, collectParseModes, displayStats, warnUnpricedModels } from "./src/stats";
+import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes, displayStats, warnUnpricedModels } from "./src/stats";
 import { Lane, LaneResult, Provider, SweepConfig, SweepJob, TokenBreakdown } from "./src/types";
 import { applyAuthFlag, parseAuthOverrides } from "./src/cli/auth-flags";
 import { getPollIntervalMs, listBatches, resumeBatch, resubmitFailedBatch, waitAllBatches } from "./src/cli/batches";
@@ -375,6 +375,7 @@ Starting parallel lane sweeps...
   const synthOpenAICacheWrite = (synthesis as { openaiCacheWriteIn?: number }).openaiCacheWriteIn;
   const openaiLaneCacheKnown =
     config.provider !== "openai" || laneResults.every((result) => result.openaiCachedIn !== undefined && result.openaiCacheWriteIn !== undefined);
+  const syncSearchCalls = claudeWebSearchCalls(config, provider.getAuthMode?.() ?? null, laneResults);
   const openaiWebSearchCalls =
     config.provider !== "openai" ? undefined : config.noSearch ? 0 : laneResults.every((result) => result.searchesFired !== undefined)
       ? laneResults.reduce((sum, result) => sum + (result.searchesFired || 0), 0)
@@ -391,6 +392,7 @@ Starting parallel lane sweeps...
     cacheCreateIn: laneTotals.cacheCreate + synthCacheCreate,
     cacheReadIn: laneTotals.cacheRead + synthCacheRead,
     reasoningOut: laneTotals.reasoning + synthReasoning,
+    ...(syncSearchCalls !== undefined ? { claudeWebSearchCalls: syncSearchCalls } : {}),
     ...(config.provider === "openai"
       ? {
           ...(openaiLaneCacheKnown

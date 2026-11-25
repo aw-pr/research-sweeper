@@ -7,7 +7,7 @@ import { deleteJob, jobsDir, loadJob, saveJob } from "../jobs";
 import { defaultMinLanes } from "../lane-outcomes";
 import { computeFileNames, prepareOutputTarget, writeOutput } from "../output";
 import { getProvider } from "../providers";
-import { appendRunStats, buildRunStats, collectParseModes } from "../stats";
+import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes } from "../stats";
 import { ProviderAdapter, SweepConfig, SweepJob, TokenBreakdown } from "../types";
 import { capLaneSourcesByDepth, retryStubLanes, runSynthesisOptimised, withBatchApiKeyAuth } from "./synthesis";
 
@@ -35,6 +35,7 @@ export async function resumeBatch(batchId: string): Promise<void> {
   const submittedLaneModel = provider.getModels(job.config, "batch").lane;
   const collected = await provider.collectBatchResults(batchId, job.lanes, submittedLaneModel);
   const laneResults = capLaneSourcesByDepth(job.config, await retryStubLanes(provider, withBatchApiKeyAuth(job.config, job.provider), collected));
+  const batchSearchCalls = claudeWebSearchCalls(job.config, "api_key", laneResults);
   const successCount = laneResults.filter((result) => result.sources.length > 0).length;
   const minLanes = job.config.minLanes !== undefined ? job.config.minLanes : defaultMinLanes(job.lanes.length);
   if (successCount < minLanes) {
@@ -76,6 +77,7 @@ export async function resumeBatch(batchId: string): Promise<void> {
     cacheCreateIn: laneTotals.cacheCreate,
     cacheReadIn: laneTotals.cacheRead,
     reasoningOut: laneTotals.reasoning + (synthesis.reasoningOut || 0),
+    ...(batchSearchCalls !== undefined ? { claudeWebSearchCalls: batchSearchCalls } : {}),
     ...(job.provider === "openai"
       ? {
           ...(laneResults.every((result) => result.openaiCachedIn !== undefined && result.openaiCacheWriteIn !== undefined)

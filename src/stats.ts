@@ -123,6 +123,21 @@ export function generateRunId(config: SweepConfig, mode: "sync" | "batch"): stri
 const CACHE_WRITE_MULT = 1.25;
 const CACHE_READ_MULT = 0.10;
 const OPENAI_WEB_SEARCH_PER_CALL_USD = 0.01;
+// $10 per 1,000 searches, charged per search with no Batch API discount.
+const CLAUDE_WEB_SEARCH_PER_CALL_USD = 0.01;
+
+// Search count to bill for a Claude run, or undefined when no fee applies
+// (other providers, the OAuth route) or a lane did not report its count.
+export function claudeWebSearchCalls(
+  config: SweepConfig,
+  authMode: RunStats["authMode"] | null,
+  laneResults: LaneResult[]
+): number | undefined {
+  if (config.provider !== "claude" || authMode !== "api_key") return undefined;
+  if (config.noSearch) return 0;
+  if (!laneResults.every((result) => result.searchesFired !== undefined)) return undefined;
+  return laneResults.reduce((sum, result) => sum + (result.searchesFired || 0), 0);
+}
 
 // Usage arrives from provider responses and batch payloads. Ignore malformed
 // optional telemetry rather than letting a negative/NaN/Infinity cache count
@@ -181,7 +196,8 @@ export function computeRunCost(
   // Responses usage.output_tokens already includes reasoning tokens. Retain
   // reasoningOut as a quality/effort signal, but never charge it twice.
   const openaiWebSearchCost = provider === "openai" ? nonNegativeFinite(tokens.openaiWebSearchCalls) * OPENAI_WEB_SEARCH_PER_CALL_USD : 0;
-  return Math.round((laneCost + synthesisCost + cacheCreate + cacheRead + openaiWebSearchCost) * 1_000_000) / 1_000_000;
+  const claudeWebSearchCost = provider === "claude" ? nonNegativeFinite(tokens.claudeWebSearchCalls) * CLAUDE_WEB_SEARCH_PER_CALL_USD : 0;
+  return Math.round((laneCost + synthesisCost + cacheCreate + cacheRead + openaiWebSearchCost + claudeWebSearchCost) * 1_000_000) / 1_000_000;
 }
 
 function openAICostEstimateNotes(tokens: TokenBreakdown): string[] | undefined {

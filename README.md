@@ -212,7 +212,8 @@ provider switches the synthesis call to the explicit Codex, Claude OAuth, or Gem
 
 ### Cost estimates
 
-OpenAI estimates use list rates with one Batch discount, observed web-search fees,
+Claude API-key estimates include web-search fees ($10 per 1,000 searches, not
+discounted in batch). OpenAI estimates use list rates with one Batch discount, observed web-search fees,
 and reported cache read/write telemetry. Reasoning is already included in output
 tokens and is not billed twice; missing provider usage is called out in the run record.
 Estimates are recorded per run in `runs/stats.json`.

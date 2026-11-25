@@ -240,6 +240,7 @@ npx ts-node research-sweep.ts --re-synthesise <folder>
 - `--no-search` removes provider search/grounding tools: Claude still forces `submit_lane_findings`, OpenAI omits search and its `tool_choice`, and Gemini omits grounding. Use for fast/cheap model-knowledge-only runs.
 - `--re-synthesise` appends its own `runs/stats.json` entry marked `reSynthesis: true`. Its lane tokens count only lanes re-run on that pass; cached lanes were paid for by the original run.
 - `runs/stats.json` records per-lane `parseModes` (`clean`/`repaired`/`salvaged`/`fallback`) alongside `authMode`, so how often the tolerant parser's repair heuristics fire per provider/route stays observable.
+- Claude API-key estimates add web-search fees ($10 per 1,000 searches, no Batch discount) from each lane's `searchesFired`, recorded as `tokens.claudeWebSearchCalls`; the OAuth route carries none. Search rounds in the lane prompt are advisory, so the fee is how an overrun shows up.
 - OpenAI estimates use list rates with one Batch discount, observed web-search fees and cache read/write telemetry; reasoning is already in output tokens and is not billed twice. Missing provider usage is recorded as a caveat.
 - `--lane-model haiku|sonnet` overrides the depth-based Claude default lane model for that run. Has no effect on Gemini or OpenAI.
 - `--claude-auth api-key|claude-oauth` picks Claude's credential route. Sync-only; batch mode rejects `claude-oauth`. The legacy alias `claude-cli` is still accepted.
