@@ -76,11 +76,11 @@ A full sweep from a brief:
 
 ```bash
 npm run sweep -- \
-  --brief-file "prompts/ai-transformation-financial-services.md" \
+  --brief-file "prompts/token-cost-of-ownership.md" \
   --from 2023 \
-  --lanes financial,frontier,academic,vc,blogs,tech \
+  --lanes financial,frontier,academic,vc,blogs \
   --depth standard \
-  --folder "ai-transformation-fs"
+  --folder "token-cost-of-ownership"
 ```
 
 With no mode flag the sweep is submitted through the provider's Batch API (about
@@ -159,8 +159,10 @@ cp prompts/sweep-template.md prompts/my-topic.md
 ```
 
 The template documents the expected structure (topic string with a date range,
-themed sub-question blocks, and the optional directive sections). The repo ships
-25 real briefs in `prompts/` as worked examples.
+themed sub-question blocks, and the optional directive sections). Three real
+briefs ship alongside it in `prompts/` as worked examples. The directory is
+gitignored, so your own briefs stay out of version control unless you add them
+with `git add -f`.
 
 ## Quick start (with 1Password, optional)
 
@@ -174,11 +176,11 @@ cp op-refs.local.sh.example op-refs.local.sh   # set your real op:// vault refs
 npm run auth:check:secure                       # resolves refs via op-fetch
 
 ./batch-search.sh \
-  --brief-file "prompts/ai-transformation-financial-services.md" \
+  --brief-file "prompts/token-cost-of-ownership.md" \
   --from 2023 \
-  --lanes financial,frontier,academic,vc,blogs,tech \
+  --lanes financial,frontier,academic,vc,blogs \
   --depth standard \
-  --folder "ai-transformation-fs"
+  --folder "token-cost-of-ownership"
 ```
 
 Use `./list-batches.sh` to inspect pending jobs and `./resume-batch.sh <n>` to collect results.

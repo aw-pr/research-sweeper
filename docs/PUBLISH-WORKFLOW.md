@@ -157,8 +157,8 @@ files that must be tracked on `dev` but stripped before they reach `PUB`:
 - **Tracked on `dev`, stripped at publish** (`publishguard.privatefile`):
   `HANDOFF.md`: the dated operator log. Tracked so it follows worktrees and
   clones; removed from every replayed commit so it never reaches `PUB`.
-- **Tracked, intentionally public:** the ~25 briefs already tracked under
-  `prompts/` (shipped as worked examples) and the three curated
+- **Tracked, intentionally public:** the brief template and three example
+  briefs tracked under `prompts/` and the three curated
   `results/2026-04-07-*.md` examples.
 - **Gitignored directory with a curated tracked subset:** both `prompts/` and
   `results/` are listed in `.gitignore`, so *new* files dropped there are not
