@@ -59,6 +59,7 @@ The JSON object must follow this exact shape:
 - Do not paraphrase a URL. Either retrieve and copy it exactly from the search result, or omit the source.
 - Do not include tracking parameters or referrer fragments in URLs.
 - Do not hyperlink inside the narrative, narrative prose is plain text, citation is via the structured "sources" array.
+- Do not write citation markup of any kind in any field: no <cite> tags, no index references to search results. Quote or paraphrase in plain prose and finish every paragraph you start.
 - "date" should be the publication date of the source, not the date you retrieved it. Use YYYY-MM where you can, YYYY otherwise.
 
 ## Narrative vs model_context
