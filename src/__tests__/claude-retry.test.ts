@@ -8,7 +8,10 @@ const mockConstructorOptions: Record<string, unknown>[] = [];
 vi.mock("@anthropic-ai/sdk", () => {
   return {
     default: class MockAnthropic {
-      messages = { create: (params: unknown) => mockCreate(params) };
+      messages = {
+        create: (params: unknown) => mockCreate(params),
+        stream: (params: unknown) => ({ finalMessage: () => mockCreate(params) }),
+      };
       constructor(options: Record<string, unknown>) {
         mockConstructorOptions.push(options);
       }

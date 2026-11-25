@@ -440,8 +440,10 @@ export class ClaudeProvider implements ProviderAdapter {
     const client = this.getClient();
     console.log("\n  [Synthesis] Assembling research brief...");
     const params = buildSynthesisRequestParams(config, laneResults, sourcesName, this.getModels(config, "sync").synthesis);
+    // Streamed so the synthesis cap is not bound by the SDK's refusal of
+    // non-streaming requests it expects to outlast ten minutes.
     const response = await withClaudeRetry("Synthesis", () =>
-      client.messages.create(params as unknown as Anthropic.MessageCreateParamsNonStreaming)
+      client.messages.stream(params as unknown as Anthropic.MessageStreamParams).finalMessage()
     );
     let markdown = response.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
     const stopClass = classifyStopReason(response.stop_reason);

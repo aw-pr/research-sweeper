@@ -5,7 +5,10 @@ const mockCreate = vi.fn();
 vi.mock("@anthropic-ai/sdk", () => {
   return {
     default: class MockAnthropic {
-      messages = { create: (params: unknown) => mockCreate(params) };
+      messages = {
+        create: (params: unknown) => mockCreate(params),
+        stream: (params: unknown) => ({ finalMessage: () => mockCreate(params) }),
+      };
       constructor() {
         // no-op — options aren't asserted in this file (see claude-retry.test.ts)
       }
