@@ -24,7 +24,6 @@ op-refs.local.sh.bak
 # Publish guard personal patterns + machine-specific notes (.example tracked)
 .publish-guard.local
 /LOCAL.md
-# Operator handoff notes — dev-only, never published (publishguard.privatefile)
 
 # Local Claude Code settings + runtime state (machine-specific)
 .claude/settings.local.json
@@ -34,15 +33,13 @@ op-refs.local.sh.bak
 # Research output (large generated files)
 research-output/
 output/
-# results/ is ignored by default; the three curated sample outputs below are
-# deliberately tracked as worked examples. Do NOT add a broad !results/2026-*
-# negation — that would re-expose the scrubbed political result.
+# results/ and prompts/ are ignored so raw outputs and scratch briefs stay
+# local. The sample outputs and example briefs that are tracked were added
+# deliberately with `git add -f`; do not add a negation pattern for either
+# directory.
 results/
-!results/2026-04-07-ai-software-engineering-trends-2026.md
-!results/2026-04-07-certification-options-claude-code-codex.md
-!results/2026-04-07-technology-trends-market-reactions.md
-logs/
 prompts/
+logs/
 
 # Test run output folders
 test-*/
