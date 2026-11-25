@@ -123,7 +123,7 @@ export async function rerunLanes(provider: ProviderAdapter, config: SweepConfig,
   const cachedUrls = new Set(
     laneResults
       .filter((result) => !names.includes(result.lane))
-      .flatMap((result) => result.sources.map((source) => source.url).filter(Boolean).map((url) => normaliseUrlKey(url)))
+      .flatMap((result) => result.sources.flatMap((source) => (source.url ? [normaliseUrlKey(source.url)] : [])))
   );
   return Promise.all(
     laneResults.map(async (result) => {

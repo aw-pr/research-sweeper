@@ -54,7 +54,7 @@ describe("rerunLanes", () => {
 
   it("swaps in only the named lane", async () => {
     const blogs = lane({ lane: "blogs", label: "Blogs" });
-    const fresh = lane({ narrative: "fresh narrative" });
+    const fresh = lane({ narrative: "fresh narrative", sources: [{ ...source, url: "https://example.com/fresh" }] });
     const { provider, runLane } = providerReturning(fresh);
 
     expect(await rerunLanes(provider, config, [blogs, lane({ stub: true })], ["tech"])).toEqual([blogs, fresh]);
