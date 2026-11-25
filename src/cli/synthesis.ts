@@ -9,7 +9,8 @@ import { loadJob } from "../jobs";
 import { normaliseUrlKey } from "../lane-schema";
 import { computeFileNames, writeOutput } from "../output";
 import { createProvider } from "../providers";
-import { Lane, LaneResult, Provider, ProviderAdapter, SweepConfig } from "../types";
+import { appendRunStats, buildRunStats, collectParseModes } from "../stats";
+import { Lane, LaneResult, Provider, ProviderAdapter, SweepConfig, TokenBreakdown } from "../types";
 import { AuthOverrides } from "./auth-flags";
 
 export function capLaneSourcesByDepth(config: SweepConfig, laneResults: LaneResult[]): LaneResult[] {
@@ -188,6 +189,25 @@ Source:   ${source}
 `);
   const synthesis = await runSynthesisOptimised(provider, config, lanes, files.sourcesName);
   const output = writeOutput(config, synthesis.markdown, lanes, files, synthesisModel, { allowOverwrite: true });
+  // Cached lanes cost nothing on this pass; only lanes re-run here are counted.
+  const rerunResults = lanes.filter((lane) => rerun.includes(lane.lane));
+  const lanesIn = rerunResults.reduce((sum, lane) => sum + lane.tokensIn, 0);
+  const lanesOut = rerunResults.reduce((sum, lane) => sum + lane.tokensOut, 0);
+  const tokens: TokenBreakdown = {
+    lanesIn,
+    lanesOut,
+    synthesisIn: synthesis.tokensIn,
+    synthesisOut: synthesis.tokensOut,
+    totalIn: lanesIn + synthesis.tokensIn,
+    totalOut: lanesOut + synthesis.tokensOut,
+    cacheCreateIn: rerunResults.reduce((sum, lane) => sum + (lane.cacheCreateIn || 0), 0),
+    cacheReadIn: rerunResults.reduce((sum, lane) => sum + (lane.cacheReadIn || 0), 0),
+    reasoningOut: rerunResults.reduce((sum, lane) => sum + (lane.reasoningOut || 0), 0) + (synthesis.reasoningOut || 0),
+  };
+  appendRunStats({
+    ...buildRunStats(config, "sync", null, null, tokens, [output.summaryPath, output.sourcesPath, ...output.lanesPaths], provider.getAuthMode?.() ?? undefined, collectParseModes(lanes), synthesis.batched),
+    reSynthesis: true,
+  });
   console.log(`Done (${synthesis.tokensIn.toLocaleString()} in / ${synthesis.tokensOut.toLocaleString()} out)`);
   console.log(`Summary: ${output.summaryPath}`);
 }

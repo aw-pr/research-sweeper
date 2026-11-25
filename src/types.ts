@@ -169,6 +169,9 @@ export interface RunStats {
   // False on a batch run whose provider has no batch-synthesis endpoint, so
   // the synthesis half billed at full price. Drives the cost estimate.
   synthesisBatched?: boolean;
+  // True for a --re-synthesise pass: lane tokens count only lanes re-run on
+  // that pass, since cached lanes were paid for by the original run.
+  reSynthesis?: boolean;
 }
 
 export interface FileNames {

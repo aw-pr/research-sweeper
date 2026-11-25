@@ -238,6 +238,7 @@ npx ts-node research-sweep.ts --re-synthesise <folder>
 - The in-process MCP server (`src/mcp-server.ts`, `research-sweeper-mcp`) was retired on 2026-06-08. It launched with an empty environment, never used `op-fetch`, and could not authenticate any provider, so it had drifted behind the CLI. The secure CLI wrappers and the `research-sweep` skill are the supported surfaces. Git history retains the old server; do not reintroduce it.
 - Do not reintroduce OpenAI API-key reads from `~/.codex/auth.json`.
 - `--no-search` removes provider search/grounding tools: Claude still forces `submit_lane_findings`, OpenAI omits search and its `tool_choice`, and Gemini omits grounding. Use for fast/cheap model-knowledge-only runs.
+- `--re-synthesise` appends its own `runs/stats.json` entry marked `reSynthesis: true`. Its lane tokens count only lanes re-run on that pass; cached lanes were paid for by the original run.
 - `runs/stats.json` records per-lane `parseModes` (`clean`/`repaired`/`salvaged`/`fallback`) alongside `authMode`, so how often the tolerant parser's repair heuristics fire per provider/route stays observable.
 - OpenAI estimates use list rates with one Batch discount, observed web-search fees and cache read/write telemetry; reasoning is already in output tokens and is not billed twice. Missing provider usage is recorded as a caveat.
 - `--lane-model haiku|sonnet` overrides the depth-based Claude default lane model for that run. Has no effect on Gemini or OpenAI.
