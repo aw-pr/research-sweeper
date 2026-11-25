@@ -27,7 +27,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,20p' "$(basename "$0")" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 collect="" stage="" into="" push=1 dry=0 folder=""
 passthrough=()
