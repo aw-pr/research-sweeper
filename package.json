@@ -1,6 +1,6 @@
 {
   "name": "research-sweep",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Multi-lane agentic research harness that runs parallel Claude, OpenAI, and Gemini agents and synthesises Obsidian-ready markdown",
   "keywords": [
