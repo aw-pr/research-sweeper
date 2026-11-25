@@ -25,8 +25,8 @@ Edit `config/depths.json` to change source targets:
 
 ```json
 {
-  "shallow": { "searchRounds": 2, "sourcesPerLane": 5 },
-  "standard": { "searchRounds": 3, "sourcesPerLane": 10 },
+  "shallow": { "searchRounds": 3, "sourcesPerLane": 5 },
+  "standard": { "searchRounds": 5, "sourcesPerLane": 10 },
   "deep": { "searchRounds": 8, "sourcesPerLane": 25 }
 }
 ```
