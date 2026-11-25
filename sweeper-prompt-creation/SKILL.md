@@ -96,6 +96,7 @@ Add `--wait` to auto-resume when the batch finishes. Default provider is `claude
 - One sentence, must include an explicit date range with both start and end as calendar month + year (e.g. "June 2025–April 2026"). Never use bare "present"; models anchor on literal dates
 - Name 2–4 specific dimensions (not just the topic area)
 - Seed 3–6 named tools, vendors, standards, or competitors when the topic has them (e.g. "Serena, SCIP, KuzuDB"). Concrete names give lane agents search anchors and surface comparisons a generic phrasing would miss
+- Do not name specific reports or studies in the topic string. Every lane spends its few searches (five at deep) on whatever the topic string names, so four named reports get searched six times over and the rest of the brief goes unsearched. Name tools and vendors there; put known studies in the lane directive with a search budget ("these are known, spend at most one search on them, spend the rest on ...")
 - No URLs
 - No em dashes. The topic string is stored verbatim in output frontmatter and rendered as the published subtitle; use colons, commas, or parentheses instead. Also avoid opening the topic with the brief title verbatim, so the subtitle does not just repeat the title
 
