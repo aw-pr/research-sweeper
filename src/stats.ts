@@ -47,6 +47,7 @@ const MODEL_PRICING: Record<Provider, Record<string, ModelPricing>> = {
     "claude-opus-5-5": { inPer1M: 4.0, outPer1M: 20.0, cachedInPer1M: 0.2 },
     "claude-fable-5": { inPer1M: 10.0, outPer1M: 50.0 },
     "claude-fable-5-1": { inPer1M: 10.0, outPer1M: 50.0 },
+    "claude-fable-5-2": { inPer1M: 8.0, outPer1M: 40.0, cachedInPer1M: 0.2 },
   },
   openai: {
     // List (non-batch) rates. computeRunCost applies the published 50% Batch
