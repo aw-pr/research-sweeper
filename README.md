@@ -297,8 +297,9 @@ npm run build        # compile check only; the CLI runs through ts-node, not dis
 Some tracked files are maintainer tooling and are not needed to build, test or run
 sweeps: `scripts/git-hooks/`, `scripts/install-guards.sh`, `scripts/publish-sync.sh`
 and `docs/PUBLISH-WORKFLOW.md` manage a private-to-public mirror, and `stage-cards/`,
-`templates/` and `state/` belong to an agent orchestration harness used to develop
-the tool.
+`templates/` and `state/` belong to [Autometta](https://github.com/aw-pr/autometta-public),
+the agent orchestration harness used to develop the tool. The stage cards are
+real ones from this repo, so they double as a worked example of it.
 
 ## Version history
 
