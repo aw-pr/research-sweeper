@@ -1,7 +1,8 @@
 {
   "name": "research-sweep",
   "version": "1.3.0",
-  "description": "Multi-lane agentic research harness that runs parallel Claude, OpenAI, and Gemini agents, synthesises Obsidian-ready markdown, and scores each sweep with an LLM judge",
+  "private": true,
+  "description": "Multi-lane agentic research harness that runs parallel Claude, OpenAI, and Gemini agents, synthesises Obsidian-ready markdown, and can score a finished sweep with an LLM judge",
   "keywords": [
     "llm",
     "research",
@@ -9,11 +10,15 @@
     "anthropic",
     "claude",
     "openai",
-    "rag",
     "evaluation",
-    "obsidian"
+    "obsidian",
+    "gemini"
   ],
-  "main": "dist/research-sweep.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aw-pr/research-sweeper.git"
+  },
   "engines": {
     "node": ">=20"
   },
