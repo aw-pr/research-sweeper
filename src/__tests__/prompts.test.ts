@@ -67,3 +67,22 @@ describe("brief directive placement", () => {
     expect(buildLaneSystemPrefix(config("deep"))).toBe(SHARED_LANE_SCAFFOLDING);
   });
 });
+
+describe("narrative length by depth", () => {
+  const cfg = (depth: "shallow" | "standard" | "deep") =>
+    ({ provider: "claude", topic: "t", fromYear: 2024, toYear: 2026, lanes: ["academic"], depth, outputDir: "o", test: false, overwrite: false }) as import("../types").SweepConfig;
+
+  it("asks deep lanes for several paragraphs and rules out a single one", () => {
+    const prompt = buildLanePrompt("academic", cfg("deep"));
+    expect(prompt).toContain("4–6 short paragraphs");
+    expect(prompt).toContain("A single paragraph is incomplete");
+  });
+
+  it("keeps shallow lanes short", () => {
+    expect(buildLanePrompt("academic", cfg("shallow"))).toContain("1–2 short paragraphs");
+  });
+
+  it("leaves no fixed paragraph count in the cached scaffolding", () => {
+    expect(SHARED_LANE_SCAFFOLDING).not.toMatch(/2–4 (short )?paragraphs/);
+  });
+});

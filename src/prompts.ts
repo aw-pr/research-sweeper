@@ -20,7 +20,7 @@ const STYLE_RULES = `## Style rules (these outputs are published)
 // and Opus (≈4096 characters at the 4-chars-per-token rule of thumb). Keep
 // content here that is genuinely stable across lanes, schema, citation rules,
 // output discipline, style rules, so the cache stays warm for the whole sweep.
-export const SHARED_LANE_SCAFFOLDING = `You are conducting one lane of a structured, multi-lane research sweep. Six specialist lanes run in parallel and a synthesis pass combines them. Your job is to surface high-quality sources and an analytical short narrative for your single assigned lane.
+export const SHARED_LANE_SCAFFOLDING = `You are conducting one lane of a structured, multi-lane research sweep. Six specialist lanes run in parallel and a synthesis pass combines them. Your job is to surface high-quality sources and an analytical narrative for your single assigned lane.
 
 ## Output discipline
 
@@ -42,7 +42,7 @@ The JSON object must follow this exact shape:
       "significance": "One sentence on why this source matters for the research topic"
     }
   ],
-  "narrative": "A short summary (2–4 paragraphs, each 2–4 sentences) of what this lane's sources reveal. Tight paragraphs, these are published. Be specific: name publications, people, numbers.",
+  "narrative": "A summary of what this lane's sources reveal, at the length set in the lane instructions, in paragraphs of 2–4 sentences. Tight paragraphs, these are published. Be specific: name publications, people, numbers.",
   "model_context": "Optional analytical background from your training knowledge. Follow the depth-specific budget in the lane instructions. Use an empty string when it adds no essential framing. This is explicitly model knowledge, not sourced claims. Do not include URLs here."
 }
 
@@ -73,7 +73,7 @@ ${STYLE_RULES}
 Before returning, verify:
 1. The output is a single JSON object, parseable, with no surrounding prose.
 2. Every URL in "sources" is real and exact, not paraphrased.
-3. "narrative" contains 2–4 short paragraphs and no markdown hyperlinks.
+3. "narrative" meets the length set in the lane instructions, in short paragraphs, with no markdown hyperlinks.
 4. "model_context" follows the depth-specific budget, contains no URLs, and is an empty string when no essential framing is needed.
 5. Style rules are observed. British English. No em dashes. No banned vocabulary.
 `;
@@ -121,6 +121,12 @@ ${config.briefing}`
     deep: `Optional: only add non-obvious framing that the retrieved sources do not already provide. At most one short paragraph (about 120 words); otherwise return an empty string ("").`,
   }[config.depth];
 
+  const narrativeInstruction = {
+    shallow: `1–2 short paragraphs, about 100–150 words.`,
+    standard: `2–4 short paragraphs, about 200–300 words. A single paragraph is incomplete.`,
+    deep: `4–6 short paragraphs, about 400–600 words, each paragraph on a different part of the question. A single paragraph is incomplete: the "significance" sentences do not replace the narrative, which is where findings are connected, compared and qualified.`,
+  }[config.depth];
+
   // Lane-specific addendum only, the shared scaffolding (schema, style rules,
   // citation rules, output discipline) lives in the system array and is cached
   // across all six lanes per sweep.
@@ -132,6 +138,10 @@ LANE: ${lc.label} (id: ${lane})
 OUTLETS TO PRIORITISE: ${lc.outlets.join(", ")}
 SEARCH FOCUS: ${lc.searchFocus}
 TARGET SOURCES: approximately ${dc.sourcesPerLane} high-quality sources
+
+## Narrative length
+
+${narrativeInstruction}
 
 ## Model context budget
 
