@@ -46,7 +46,29 @@ export function markNarrativeTruncated(narrative: string): string {
   return trimmed.length > 0 ? `${TRUNCATION_MARKER} ${trimmed}` : TRUNCATION_MARKER;
 }
 
-export const REFUSAL_NARRATIVE = "Model refused this lane request";
+export const STUB_MARKER = "[INCOMPLETE — lane returned a stub; re-run this lane]";
+
+const STUB_NARRATIVE_MAX_CHARS = 400;
+
+// A lane can finish with a normal stop reason and valid JSON yet carry almost
+// nothing: the model leaks a citation tag into the narrative and ends the
+// string there, with no sources of its own. No stop reason or parse mode
+// reveals it, so it is recognised by shape.
+export function isLaneStub(narrative: string, modelSourceCount: number): boolean {
+  const openCites = (narrative.match(/<cite\b/gi) ?? []).length;
+  const closedCites = (narrative.match(/<\/cite>/gi) ?? []).length;
+  if (openCites > closedCites) return true;
+  const length = narrative.trim().length;
+  return modelSourceCount === 0 && length > 0 && length < STUB_NARRATIVE_MAX_CHARS;
+}
+
+/** Prefixes a lane narrative with the stub marker, idempotently. */
+export function markNarrativeStub(narrative: string): string {
+  if (narrative.startsWith(STUB_MARKER)) return narrative;
+  return `${STUB_MARKER} ${narrative.trim()}`;
+}
+
+export const REFUSAL_NARRATIVE ="Model refused this lane request";
 
 export const SYNTHESIS_TRUNCATION_WARNING =
   "\n\n> [!warning] Synthesis truncated at max_tokens — increase depth tier or reduce lane volume.";

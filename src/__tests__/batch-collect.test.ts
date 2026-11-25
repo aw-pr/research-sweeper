@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { assembleLaneResult, emptyLaneResult, finalizeLaneResults } from "../batch-collect";
-import { TRUNCATION_MARKER } from "../stop-reason";
+import { STUB_MARKER, TRUNCATION_MARKER } from "../stop-reason";
 import type { Lane, LaneDefinition, LaneResult } from "../types";
 
 const definition: LaneDefinition = {
@@ -158,5 +158,37 @@ describe("finalizeLaneResults", () => {
     expect(results[1].sources).toHaveLength(0);
     expect(results[1].model).toBe("fallback-model");
     expect(results[1].narrative).toContain("no collectable response");
+  });
+});
+
+describe("assembleLaneResult stub detection", () => {
+  const base = { tokensIn: 10, tokensOut: 20, model: "m" };
+
+  it("marks a narrative that ends inside an unclosed cite tag", () => {
+    const result = assembleLaneResult("frontier", definition, {
+      ...base,
+      rawText: laneJson('The report says <cite index="3-3,3-4">AI amplifies existing strengths', 0),
+    });
+    expect(result.stub).toBe(true);
+    expect(result.narrative.startsWith(STUB_MARKER)).toBe(true);
+    expect(result.parseMode).toBe("clean");
+  });
+
+  it("marks a short narrative with no model-reported sources even when search results were harvested", () => {
+    const result = assembleLaneResult("frontier", definition, {
+      ...base,
+      rawText: laneJson("One short sentence.", 0),
+      harvestedSources: [{ title: "Harvested", url: "https://example.com/h", date: "2026", outlet: "Example", significance: "Retrieved." }],
+    });
+    expect(result.stub).toBe(true);
+    expect(result.sources).toHaveLength(1);
+  });
+
+  it("leaves a full narrative and a short but sourced narrative unmarked", () => {
+    const full = assembleLaneResult("frontier", definition, { ...base, rawText: laneJson("word ".repeat(200), 0) });
+    const sourced = assembleLaneResult("frontier", definition, { ...base, rawText: laneJson("Short but sourced.", 3) });
+    expect(full.stub).toBeUndefined();
+    expect(sourced.stub).toBeUndefined();
+    expect(sourced.narrative).toBe("Short but sourced.");
   });
 });

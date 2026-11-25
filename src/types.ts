@@ -80,6 +80,9 @@ export interface LaneResult {
   // prefix so downstream synthesis can see the gap instead of treating a
   // partial submit_lane_findings input as a complete lane.
   truncated?: boolean;
+  // True when the lane parsed cleanly but matched stop-reason.ts's isLaneStub
+  // shape; the narrative carries STUB_MARKER.
+  stub?: boolean;
 }
 
 export interface LaneDefinition {

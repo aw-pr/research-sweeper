@@ -8,7 +8,7 @@
 
 import { mergeLaneSources } from "./lane-schema";
 import { fallbackLaneResult, parseLaneResponse } from "./parsing";
-import { markNarrativeTruncated } from "./stop-reason";
+import { isLaneStub, markNarrativeStub, markNarrativeTruncated } from "./stop-reason";
 import { Lane, LaneDefinition, LaneResult, SourceItem } from "./types";
 
 // Normalized fields extracted from one succeeded batch item. Provider-specific
@@ -49,6 +49,10 @@ function logCollected(label: string, sourceCount: number, x: ExtractedBatchLane)
   );
 }
 
+export function warnLaneStub(label: string): void {
+  console.warn(`  [${label}] Warning: lane returned a stub (cut-off narrative, no model sources) — re-run this lane before relying on the synthesis`);
+}
+
 // Only spread the extras a provider actually produced, so a Gemini result never
 // carries a stray reasoningOut: undefined etc.
 function optionalExtras(x: ExtractedBatchLane): Partial<LaneResult> {
@@ -73,11 +77,14 @@ export function assembleLaneResult(lane: Lane, definition: LaneDefinition, x: Ex
   if (parsed) {
     const sources = mergeLaneSources(parsed.sources, x.harvestedSources ?? []);
     logCollected(definition.label, sources.length, x);
+    const stub = !x.truncated && isLaneStub(parsed.narrative, parsed.sources.length);
+    if (stub) warnLaneStub(definition.label);
+    const narrative = stub ? markNarrativeStub(parsed.narrative) : parsed.narrative;
     return {
       lane,
       label: definition.label,
       sources,
-      narrative: x.truncated ? markNarrativeTruncated(parsed.narrative) : parsed.narrative,
+      narrative: x.truncated ? markNarrativeTruncated(narrative) : narrative,
       model_context: parsed.model_context,
       parseMode: parsed.parseMode,
       rawText: x.rawText,
@@ -85,6 +92,7 @@ export function assembleLaneResult(lane: Lane, definition: LaneDefinition, x: Ex
       tokensOut: x.tokensOut,
       model: x.model,
       ...extras,
+      ...(stub ? { stub: true } : {}),
     };
   }
 

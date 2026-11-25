@@ -10,10 +10,12 @@ import { withTransientRetry } from "../retry";
 import {
   appendSynthesisTruncationWarning,
   classifyStopReason,
+  isLaneStub,
+  markNarrativeStub,
   markNarrativeTruncated,
   REFUSAL_NARRATIVE,
 } from "../stop-reason";
-import { assembleLaneResult, emptyLaneResult, finalizeLaneResults } from "../batch-collect";
+import { assembleLaneResult, emptyLaneResult, finalizeLaneResults, warnLaneStub } from "../batch-collect";
 import { BatchLaneFailure, BatchStatus, Lane, LaneResult, ProviderAdapter, ProviderModels, SweepConfig, UsageCounts } from "../types";
 
 // Model-ID pinning policy (checked against platform.claude.com/docs, 2026-07):
@@ -170,6 +172,7 @@ export function buildLaneRequestParams(config: SweepConfig, lane: Lane): Record<
 // Thinking is deliberately left unset: Opus 5.5 and Fable reject a disabled
 // thinking config or budget_tokens, and omitting it runs adaptive thinking.
 export const SYNTHESIS_EFFORT = "high";
+
 
 export function buildSynthesisRequestParams(config: SweepConfig, laneResults: LaneResult[], sourcesName: string, model: string): Record<string, unknown> {
   return {
@@ -366,12 +369,14 @@ export class ClaudeProvider implements ProviderAdapter {
         return { ...fallback, cacheCreateIn, cacheReadIn, truncated: truncated || undefined };
       }
 
-      const narrative = truncated ? markNarrativeTruncated(parsed.narrative) : parsed.narrative;
+      const stub = !truncated && isLaneStub(parsed.narrative, parsed.sources.length);
+      if (stub) warnLaneStub(definition.label);
+      const narrative = truncated ? markNarrativeTruncated(parsed.narrative) : stub ? markNarrativeStub(parsed.narrative) : parsed.narrative;
       const sources = mergeLaneSources(parsed.sources, harvestClaudeSearchSources(content));
       const searchLabel = config.noSearch ? "no search" : `${searchesFired} search${searchesFired !== 1 ? "es" : ""}`;
       const cacheLabel = cacheCreateIn || cacheReadIn ? `, cache ${cacheCreateIn.toLocaleString()} w / ${cacheReadIn.toLocaleString()} r` : "";
       console.log(`  [${definition.label}] Complete — ${sources.length} sources, ${searchLabel} (${tokensIn.toLocaleString()} in / ${tokensOut.toLocaleString()} out${cacheLabel}${continuationLabel})`);
-      return { lane, label: definition.label, sources, narrative, model_context: parsed.model_context, parseMode: parsed.parseMode, rawText, tokensIn, tokensOut, cacheCreateIn, cacheReadIn, model, searchesFired, truncated: truncated || undefined };
+      return { lane, label: definition.label, sources, narrative, model_context: parsed.model_context, parseMode: parsed.parseMode, rawText, tokensIn, tokensOut, cacheCreateIn, cacheReadIn, model, searchesFired, truncated: truncated || undefined, ...(stub ? { stub: true } : {}) };
     } catch (error) {
       console.error(`  [${definition.label}] Error:`, error);
       return { lane, label: definition.label, sources: [], narrative: `Error during sweep: ${error}`, rawText: "", tokensIn: 0, tokensOut: 0, model };
