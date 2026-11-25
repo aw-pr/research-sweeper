@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { capLaneSourcesByDepth, rerunLanes, retryStubLanes } from "../cli/synthesis";
+import { capLaneSourcesByDepth, rerunLanes, retryStubLanes, warnThinLanes } from "../cli/synthesis";
 import type { LaneResult, ProviderAdapter, SweepConfig } from "../types";
 
 const source = { title: "S", url: "https://example.com/s", date: "2026", outlet: "Example", significance: "test" };
@@ -84,6 +84,22 @@ describe("rerunLanes", () => {
     const { provider } = providerReturning(lane({}));
 
     await expect(rerunLanes(provider, config, [lane({})], ["vc"])).rejects.toThrow(/not in this run/);
+  });
+});
+
+describe("warnThinLanes", () => {
+  const deep = { depth: "deep" } as SweepConfig;
+
+  it("warns for a short complete narrative and names the lane to re-run", () => {
+    warnThinLanes(deep, [lane({ narrative: "x".repeat(900) }), lane({ lane: "blogs", label: "Blogs", narrative: "x".repeat(3000) })]);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(console.warn).mock.calls[0][0]).toContain("--rerun-lanes tech");
+  });
+
+  it("stays quiet for stub and truncated lanes, which carry their own warnings, and at shallow depth", () => {
+    warnThinLanes(deep, [lane({ narrative: "short", stub: true }), lane({ narrative: "short", truncated: true })]);
+    warnThinLanes({ depth: "shallow" } as SweepConfig, [lane({ narrative: "short" })]);
+    expect(console.warn).not.toHaveBeenCalled();
   });
 });
 

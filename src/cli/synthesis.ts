@@ -10,6 +10,7 @@ import { normaliseUrlKey, stripTrackingParams } from "../lane-schema";
 import { computeFileNames, writeOutput } from "../output";
 import { createProvider } from "../providers";
 import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes } from "../stats";
+import { thinNarrativeFloor } from "../stop-reason";
 import { Lane, LaneResult, Provider, ProviderAdapter, SweepConfig, TokenBreakdown } from "../types";
 import { AuthOverrides } from "./auth-flags";
 
@@ -29,6 +30,20 @@ export function capLaneSourcesByDepth(config: SweepConfig, laneResults: LaneResu
       .slice(0, maxSources);
     return { ...result, sources };
   });
+}
+
+// A lane that parsed and has sources can still under-write its narrative.
+// The text is valid, so this only tells the operator which lanes to consider
+// for --rerun-lanes.
+export function warnThinLanes(config: SweepConfig, laneResults: LaneResult[]): void {
+  for (const result of laneResults) {
+    if (result.stub || result.truncated) continue;
+    const floor = thinNarrativeFloor(result.narrative, config.depth);
+    if (floor === null) continue;
+    console.warn(
+      `  [${result.label}] Warning: thin narrative (${result.narrative.trim().length} characters, ${config.depth} lanes usually exceed ${floor}); consider --re-synthesise <folder> --rerun-lanes ${result.lane}`
+    );
+  }
 }
 
 const SYNTHESIS_BATCH_SUCCESS_STATUSES = new Set(["completed", "ended"]);
@@ -184,6 +199,7 @@ export async function reSynthesise(folder: string, batchId?: string, authOverrid
     lanes = await rerunLanes(provider, config, lanes, rerun);
   }
   lanes = capLaneSourcesByDepth(config, lanes);
+  warnThinLanes(config, lanes);
   const files = computeFileNames(config.topic);
   const synthesisModel = provider.getModels(config, "sync").synthesis;
   console.log(`

@@ -13,6 +13,8 @@
 // takes a plain `string | null | undefined`) avoids a TS2367 "no overlap"
 // error at the call site instead of casting away type safety there.
 
+import { Depth } from "./types";
+
 export type StopReasonClass = "pause_turn" | "max_tokens" | "refusal" | "normal";
 
 export function classifyStopReason(stopReason: string | null | undefined): StopReasonClass {
@@ -66,6 +68,18 @@ export function isLaneStub(narrative: string, modelSourceCount: number): boolean
 export function markNarrativeStub(narrative: string): string {
   if (narrative.startsWith(STUB_MARKER)) return narrative;
   return `${STUB_MARKER} ${narrative.trim()}`;
+}
+
+// Narrative length below which a complete lane is worth a second look: it
+// parsed and carries sources, but wrote one paragraph where the depth asks for
+// several. Advisory only; the text is valid and is published unmarked.
+const THIN_NARRATIVE_FLOOR_CHARS: Record<Depth, number> = { shallow: 0, standard: 700, deep: 1800 };
+
+/** Returns the depth's floor when the narrative falls short of it, else null. */
+export function thinNarrativeFloor(narrative: string, depth: Depth): number | null {
+  const floor = THIN_NARRATIVE_FLOOR_CHARS[depth];
+  const length = narrative.trim().length;
+  return length > 0 && length < floor ? floor : null;
 }
 
 export const REFUSAL_NARRATIVE ="Model refused this lane request";

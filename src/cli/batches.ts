@@ -9,7 +9,7 @@ import { computeFileNames, prepareOutputTarget, writeOutput } from "../output";
 import { getProvider } from "../providers";
 import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes } from "../stats";
 import { ProviderAdapter, SweepConfig, SweepJob, TokenBreakdown } from "../types";
-import { capLaneSourcesByDepth, retryStubLanes, runSynthesisOptimised, withBatchApiKeyAuth } from "./synthesis";
+import { capLaneSourcesByDepth, retryStubLanes, runSynthesisOptimised, warnThinLanes, withBatchApiKeyAuth } from "./synthesis";
 
 export function getPollIntervalMs(rawArgs: string[]): number {
   const idx = rawArgs.indexOf("--poll");
@@ -35,6 +35,7 @@ export async function resumeBatch(batchId: string): Promise<void> {
   const submittedLaneModel = provider.getModels(job.config, "batch").lane;
   const collected = await provider.collectBatchResults(batchId, job.lanes, submittedLaneModel);
   const laneResults = capLaneSourcesByDepth(job.config, await retryStubLanes(provider, withBatchApiKeyAuth(job.config, job.provider), collected));
+  warnThinLanes(job.config, laneResults);
   const batchSearchCalls = claudeWebSearchCalls(job.config, "api_key", laneResults);
   const successCount = laneResults.filter((result) => result.sources.length > 0).length;
   const minLanes = job.config.minLanes !== undefined ? job.config.minLanes : defaultMinLanes(job.lanes.length);

@@ -14,7 +14,7 @@ import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes,
 import { Lane, LaneResult, Provider, SweepConfig, SweepJob, TokenBreakdown } from "./src/types";
 import { applyAuthFlag, parseAuthOverrides } from "./src/cli/auth-flags";
 import { getPollIntervalMs, listBatches, resumeBatch, resubmitFailedBatch, waitAllBatches } from "./src/cli/batches";
-import { capLaneSourcesByDepth, reSynthesise } from "./src/cli/synthesis";
+import { capLaneSourcesByDepth, reSynthesise, warnThinLanes } from "./src/cli/synthesis";
 
 type FlagHandler = (config: Partial<SweepConfig>, nextArg: () => string) => void;
 
@@ -353,6 +353,7 @@ Starting parallel lane sweeps...
     config,
     outcomes.filter((entry) => entry.result !== undefined).map((entry) => entry.result as LaneResult)
   );
+  warnThinLanes(config, laneResults);
   const laneTotals = laneResults.reduce(
     (acc, result) => ({
       in: acc.in + result.tokensIn,
