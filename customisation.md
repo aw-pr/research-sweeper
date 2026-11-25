@@ -17,7 +17,7 @@ In `config/lanes.json`, add an entry:
 }
 ```
 
-Then add `"trade"` to the `Lane` type union in [`src/types.ts`](src/types.ts), to the `lanes` array in `loadLaneConfig` in [`src/config.ts`](src/config.ts), and to the `LANE_PREFIX` map in the same file (one unused letter per lane).
+Then add `"trade"` to the `Lane` type union in [`src/types.ts`](src/types.ts), to the `lanes` array in `loadLaneConfig` in [`src/config.ts`](src/config.ts), and to the `LANE_PREFIX` map in the same file (one unused letter per lane). Three places name the lanes in prose and want the same edit: the interactive prompt default and the "no valid lanes" error in [`research-sweep.ts`](research-sweep.ts), and the "Six specialist lanes" sentence in `SHARED_LANE_SCAFFOLDING` in [`src/prompts.ts`](src/prompts.ts). `--help` picks the new lane up from the config.
 
 ## Adjusting depth
 
@@ -39,13 +39,14 @@ Three per-depth values live in code, not in `config/depths.json`, and a new or r
 
 ## Modifying synthesis style
 
-The synthesis prompt in [`src/prompts.ts`](src/prompts.ts) controls the final document structure. Depth-specific synthesis guidance comes from `config/depths.json`. The style rules at the bottom of the prompt enforce:
-- No bullet points in prose sections
-- No em dashes
-- Specific over vague language
-- Dry analytical tone
+The synthesis prompt in [`src/prompts.ts`](src/prompts.ts) controls the final document structure. Depth-specific synthesis guidance comes from `config/depths.json`. The `STYLE_RULES` block in the same file is shared by the lane and synthesis prompts and enforces:
+- British English and no em dashes
+- Short paragraphs, active voice, named publications, people and numbers
+- No hedging openers or AI-tell vocabulary
+- Bullets only for genuine enumeration; the synthesis is prose-led
+- A dry analytical register
 
-These match Tony's Substack style rules. Adjust if you want a different output register.
+This is the maintainer's house style. Edit `STYLE_RULES` for a different output register, or set audience and register for one sweep with a `## Synthesis directive` in the brief.
 
 ## Output frontmatter
 
@@ -73,30 +74,23 @@ This is Obsidian-compatible and will index correctly in Dataview queries.
 
 ## API credits vs Max/Pro quota (Claude)
 
-Sync Claude runs can consume Max/Pro subscription quota instead of API credits via `--claude-auth claude-oauth`. Prefer the secure wrapper so the OAuth token is resolved (via 1Password if configured) into the child process; otherwise set `CLAUDE_CODE_OAUTH_TOKEN` in `.env`.
+Sync Claude runs can consume Max/Pro subscription quota instead of API credits via `--claude-auth claude-oauth`. Use the secure wrapper so only the OAuth token reaches the child process; without 1Password, set `CLAUDE_CODE_OAUTH_TOKEN` in `.env`.
 
 ```bash
-./run-secure-command.sh env -u ANTHROPIC_API_KEY npx ts-node research-sweep.ts --auth-check claude-oauth
+./run-secure-sweep.sh --sync --provider claude --claude-auth claude-oauth --auth-check claude-oauth
 ./run-secure-sweep.sh --sync --provider claude --claude-auth claude-oauth \
-  --topic "MCP protocol adoption" --lanes frontier,academic --depth shallow \
+  --topic "MCP protocol adoption" --from 2025 --lanes frontier,academic --depth shallow \
   --folder "mcp-adoption-maxq"
 ```
 
-Caveats:
-- Sync-only. Batch mode hard-fails on `--claude-auth claude-oauth` because the batch API requires API-key auth.
-- Run the smoke test first for expensive sweeps. It passes only if the live Agent SDK call works with `CLAUDE_CODE_OAUTH_TOKEN` set and `ANTHROPIC_API_KEY` absent.
-- On explicit `--claude-auth claude-oauth`, `run-secure-sweep.sh` fetches only `CLAUDE_CODE_OAUTH_TOKEN` through `op-fetch`, so `ANTHROPIC_API_KEY` is absent from the child environment, and the provider also removes it in-process before importing the Agent SDK. This prevents accidental API-key billing. On the `.env` fallback (no `op-fetch`), only the in-process removal applies.
-- A raw `npx ts-node research-sweep.ts ...` command does not invoke `op-fetch`; it reads `.env`/`.env.local` (fill-only) and otherwise relies on whatever is already exported in that shell, e.g. a real `CLAUDE_CODE_OAUTH_TOKEN`.
-- The Agent SDK uses the built-in `WebSearch` tool, not `web_search_20250305` + `tool_choice: any`. Source selection may differ vs. the API-key route. `runs/stats.json` records `authMode` per run so the difference is traceable.
-- Auto-detect precedence: when both `ANTHROPIC_API_KEY` and the OAuth token are present and no explicit flag is given, detection refuses to guess and throws (the API-key route bills credits). Pass `--claude-auth claude-oauth` explicitly to force subscription quota, or `--claude-auth api-key` to force billed API use. The legacy alias `claude-cli` is still accepted.
-- Claude synthesis defaults to `claude-opus-5-5`; override with `--synthesis-model <id>` (e.g. a cheaper model) when a run does not warrant the cost.
+The route is sync-only, uses the Agent SDK's `WebSearch` tool instead of the API's, and refuses to auto-select when an API key is also present. The full list of caveats is in [`AGENTS.md`](AGENTS.md) under "Claude Agent SDK OAuth route".
 
 ## Running two lanes only (faster)
 
 ```bash
-npx ts-node research-sweep.ts \
-  --provider openai \
+npm run sweep -- --sync \
   --topic "MCP protocol adoption" \
+  --from 2025 \
   --lanes frontier,academic \
   --depth shallow \
   --folder "mcp-adoption"
