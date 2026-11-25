@@ -27,11 +27,13 @@ Edit `config/depths.json` to change source targets:
 {
   "shallow": { "searchRounds": 2, "sourcesPerLane": 5 },
   "standard": { "searchRounds": 3, "sourcesPerLane": 10 },
-  "deep": { "searchRounds": 5, "sourcesPerLane": 25 }
+  "deep": { "searchRounds": 8, "sourcesPerLane": 25 }
 }
 ```
 
 The example shows two fields only; each depth must also define `laneMaxTokens`, `synthesisMaxTokens`, `description` and `synthGuide`, or `assertDepthDefinition` in `src/config.ts` throws at load.
+
+Three per-depth values live in code, not in `config/depths.json`, and a new or renamed depth needs an entry in each: the lane narrative length (`narrativeInstruction`) and the `model_context` budget (`modelContextInstruction`), both in `buildLanePrompt` in `src/prompts.ts`, and the thin-narrative warning floor (`THIN_NARRATIVE_FLOOR_CHARS` in `src/stop-reason.ts`).
 
 `searchRounds` is passed into the lane prompt as the search budget ("run up to N targeted searches"). Claude API lanes are instructed to search and receive `web_search_20250305` plus the schema-submission tool. By default shallow and standard lanes (Haiku 4.5) run under `tool_choice: any`, which forces some tool use but does not independently guarantee a web search; deep lanes (Sonnet 5.5) and any model outside the allowlist in `src/claude-capabilities.ts` reject forced tool choice, so they run `tool_choice: auto` plus an instruction to call the tool. Add `--no-search` to disable the search tools entirely.
 
