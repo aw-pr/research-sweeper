@@ -1,18 +1,18 @@
-# Research Brief: The Karpathy Loop — AI Agents Running Autonomous Training Experiments
+# Research Brief: The Karpathy Loop: AI Agents Running Autonomous Training Experiments
 
 ## Topic string (paste into --topic)
 
 ```
-The "Karpathy loop" — autonomous AI agent research cycles that run and evaluate ML training experiments to discover improvements, April 2025–April 19 2026, including Karpathy's own explanations, independent commentary, and real-world implementations
+The "Karpathy loop": autonomous AI agent research cycles that run and evaluate ML training experiments to discover improvements, April 2025–April 19 2026, including Karpathy's own explanations, independent commentary, and real-world implementations
 ```
 
-Tip: Include the date range in the topic string itself — lane agents use it as a search anchor.
+Tip: Include the date range in the topic string itself: lane agents use it as a search anchor.
 
 ## Sub-questions for synthesis to address
 
 **Karpathy's own framing**
 - Has Karpathy described this loop in a talk, blog post, tweet/X thread, or video? What is his canonical explanation?
-- What specific problem does the loop solve — is it about automating hyperparameter search, architecture search, or full experiment design?
+- What specific problem does the loop solve: is it about automating hyperparameter search, architecture search, or full experiment design?
 - Does he name it "the Karpathy loop" himself, or is that a community label?
 
 **Mechanics and approach**
@@ -35,6 +35,7 @@ Manual steps (run in your own terminal if needed):
 1. `./batch-search.sh \`
 2. `--brief-file "prompts/karpathy-loop.md" \`
 3. `--lanes frontier,blogs,tech \`
-4. `--from 2025-04 \`
-5. `--depth shallow \`
-6. `--folder "karpathy-loop"`
+4. `--from 2025 \`
+5. `--to 2026 \`
+6. `--depth shallow \`
+7. `--folder "karpathy-loop"`
