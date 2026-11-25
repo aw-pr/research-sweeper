@@ -53,9 +53,9 @@ When you run with `--brief-file`, these are passed through to both the lane prom
 ### Depth guide
 | Depth    | Rounds | Sources/lane | Synthesis length        | Best for                          |
 |----------|--------|--------------|-------------------------|-----------------------------------|
-| shallow  | 2      | 5            | 300–400 words           | Quick orientation, narrow topics  |
-| standard | 3      | 10           | 700–900 words           | Most research briefs              |
-| deep     | 5      | 25           | 1800–2400 words, 5 sections | Broad or competitive topics    |
+| shallow  | 3      | 5            | 300–400 words           | Quick orientation, narrow topics  |
+| standard | 5      | 10           | 700–900 words           | Most research briefs              |
+| deep     | 8      | 25           | 1800–2400 words, 5 sections | Broad or competitive topics    |
 
 ### Date anchor guide
 `--from` and `--to` each take a year; a month is ignored.
