@@ -164,9 +164,57 @@ async function resolveConfig(partial: Partial<SweepConfig>): Promise<SweepConfig
   };
 }
 
+const USAGE = `research-sweep: multi-lane research sweeps written as Obsidian-ready markdown
+
+Usage:
+  npx ts-node research-sweep.ts [run flags]        submit a sweep (batch by default)
+  ./run-secure-sweep.sh [run flags]                same, with keys resolved by the wrapper
+
+Run flags (any of topic/from/lanes/depth/folder left out is prompted for):
+  --topic "<text>"              research topic (or supply --brief-file)
+  --brief-file <path>           markdown brief; see prompts/sweep-template.md
+  --from <year> [--to <year>]   date range; --to defaults to the present
+  --lanes <a,b,c>               ${Object.keys(LANE_CONFIG).join(", ")}
+  --depth <tier>                ${Object.keys(DEPTH_CONFIG).map((d) => `${d} (${DEPTH_CONFIG[d as keyof typeof DEPTH_CONFIG].sourcesPerLane} sources/lane)`).join(", ")}
+  --folder <name>               output folder under RESEARCH_SWEEPER_OUTPUT_DIR (default ./output)
+  --output <dir>                explicit output directory instead of --folder
+  --provider <name>             claude (default), openai, gemini
+  --sync                        run now and wait for the result (default is --batch)
+  --wait | --wait-all           after a batch submit, poll and collect this job / every pending job
+  --poll <seconds>              polling interval for --wait / --wait-all (default 30)
+  --synthesis-model <id>        override the synthesis model
+  --lane-model haiku|sonnet     override the Claude lane model
+  --lane-model-id <id>          explicit lane model id (Gemini)
+  --claude-auth api-key|claude-oauth
+  --openai-auth api-key|codex
+  --gemini-auth api-key|gemini-oauth
+  --no-search                   model knowledge only, no web search or grounding
+  --min-lanes <n>               abort synthesis if fewer lanes returned content
+  --test                        cheapest models, for a wiring check
+  --overwrite                   allow replacing existing output files
+
+Other commands:
+  --list                                   list batch jobs and their status
+  --resume <batchId>                       collect a finished batch and synthesise
+  --resubmit-failed <batchId>              resend only the failed lanes of a batch (Claude)
+  --re-synthesise <folder>                 rebuild the summary from cached lanes
+      [--from-batch <batchId>] [--rerun-lanes <a,b>]
+  --stats                                  list recorded runs with token cost
+  --auth-check [target] [--env-file <f>]   live credential check; targets: anthropic-api,
+                                           openai-api, codex, claude-oauth, gemini-api, gemini-oauth
+  --help, -h                               this text
+
+Unrecognised flags are ignored, so check spelling before a paid run.
+Docs: README.md (quick start, auth routes), AGENTS.md (full behaviour reference).
+`;
+
 async function main(): Promise<void> {
-  loadDotEnv();
   const rawArgs = process.argv.slice(2);
+  if (rawArgs.includes("--help") || rawArgs.includes("-h")) {
+    console.log(USAGE);
+    return;
+  }
+  loadDotEnv();
   const hasRunArgs = Object.keys(RUN_FLAG_HANDLERS).some((flag) => rawArgs.includes(flag));
 
   if (rawArgs.includes("--auth-check")) {
