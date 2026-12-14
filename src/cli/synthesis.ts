@@ -21,16 +21,20 @@ export function capLaneSourcesByDepth(config: SweepConfig, laneResults: LaneResu
   const maxSources = DEPTH_CONFIG[config.depth].sourcesPerLane;
   const seenUrls = new Set<string>();
   return laneResults.map((result) => {
-    const sources = result.sources
-      .map((source) => (source.url ? { ...source, url: stripTrackingParams(source.url) } : source))
-      .filter((source) => {
-        if (!source.url) return true;
-        const key = normaliseUrlKey(source.url);
-        if (seenUrls.has(key)) return false;
-        seenUrls.add(key);
-        return true;
-      })
-      .slice(0, maxSources);
+    const sources: LaneResult["sources"] = [];
+    for (const source of result.sources) {
+      // Only a retained source may claim a URL from a later lane.
+      if (sources.length >= maxSources) break;
+      if (!source.url) {
+        sources.push(source);
+        continue;
+      }
+      const url = stripTrackingParams(source.url);
+      const key = normaliseUrlKey(url);
+      if (seenUrls.has(key)) continue;
+      seenUrls.add(key);
+      sources.push({ ...source, url });
+    }
     return { ...result, sources };
   });
 }

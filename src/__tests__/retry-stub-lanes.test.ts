@@ -104,6 +104,28 @@ describe("warnThinLanes", () => {
 });
 
 describe("capLaneSourcesByDepth URL cleaning", () => {
+  it("does not reserve a URL dropped beyond the cap, in either lane order", () => {
+    const first = Array.from({ length: 5 }, (_, i) => ({ ...source, url: "https://example.com/" + i }));
+    const financial = lane({ lane: "financial", sources: [...first, { ...source, url: source.url + "?utm_source=press" }] });
+    const academic = lane({ lane: "academic" });
+    for (const input of [[financial, academic], [academic, financial]]) {
+      const out = capLaneSourcesByDepth({ depth: "shallow" } as SweepConfig, input);
+      expect(out.find(l => l.lane === "academic")?.sources).toEqual([source]);
+      expect(out.find(l => l.lane === "financial")?.sources).toEqual(first);
+    }
+  });
+
+  it("fills a lane past duplicate rows and counts sources without URLs towards its cap", () => {
+    const more = Array.from({ length: 5 }, (_, i) => ({ ...source, url: "https://example.com/" + i }));
+    const offline = { ...source, url: undefined };
+    const out = capLaneSourcesByDepth({ depth: "shallow" } as SweepConfig, [
+      lane({ lane: "financial" }), lane({ sources: [source, offline, ...more] }),
+      lane({ lane: "academic", sources: [more[4]] }),
+    ]);
+    expect(out[1].sources).toEqual([offline, ...more.slice(0, 4)]);
+    expect(out[2].sources).toEqual([more[4]]);
+  });
+
   it("strips session and campaign parameters from stored URLs, including ones glued to the path", () => {
     const urls = [
       "https://a.example/post&gsessionid=abc123",
