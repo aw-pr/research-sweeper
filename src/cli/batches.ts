@@ -65,19 +65,20 @@ export async function resumeBatch(batchId: string): Promise<void> {
   prepareOutputTarget(job.config, files, { allowOverwrite: job.config.overwrite });
   const synthesis = await runSynthesisOptimised(provider, job.config, laneResults, job.sourcesName);
   const synthModel = provider.getModels(job.config, "batch").synthesis;
-  const output = writeOutput(job.config, synthesis.markdown, laneResults, files, synthModel, { allowOverwrite: job.config.overwrite });
+  const output = writeOutput(job.config, synthesis.markdown, laneResults, files, synthModel, { audit: synthesis.audit, checkpoints: synthesis.checkpoints, allowOverwrite: job.config.overwrite });
   deleteJob(batchId);
 
   const tokens: TokenBreakdown = {
     lanesIn: laneTotals.in,
     lanesOut: laneTotals.out,
+    ...(synthesis.collation ? { collation: synthesis.collation } : {}),
     synthesisIn: synthesis.tokensIn,
     synthesisOut: synthesis.tokensOut,
-    totalIn: laneTotals.in + synthesis.tokensIn,
-    totalOut: laneTotals.out + synthesis.tokensOut,
+    totalIn: laneTotals.in + synthesis.tokensIn + (synthesis.collation?.tokensIn ?? 0),
+    totalOut: laneTotals.out + synthesis.tokensOut + (synthesis.collation?.tokensOut ?? 0),
     cacheCreateIn: laneTotals.cacheCreate,
     cacheReadIn: laneTotals.cacheRead,
-    reasoningOut: laneTotals.reasoning + (synthesis.reasoningOut || 0),
+    reasoningOut: laneTotals.reasoning + (synthesis.reasoningOut || 0) + (synthesis.collation?.reasoningOut ?? 0),
     ...(batchSearchCalls !== undefined ? { claudeWebSearchCalls: batchSearchCalls } : {}),
     ...(job.provider === "openai"
       ? {

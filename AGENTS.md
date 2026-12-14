@@ -140,6 +140,12 @@ Gemini lanes use Google Search grounding via `@google/genai` (`tools: [{ googleS
 
 Sync lane and synthesis calls on all three providers go through the shared `src/retry.ts` wrapper: backoff of 2s/6s/18s, up to 3 retries, before falling back to a degraded lane; 429s honour the response's `retry-after` header. Claude and OpenAI retry 429/500/502/503/529 with the SDK's own retry disabled (`maxRetries: 0`) so the two layers don't multiply attempts. Gemini retries 429 and 503 only, and also wraps batch submission. Claude and OpenAI batch submit/poll calls are not wrapped: they're cheap and the orchestrator re-polls on failure.
 
+## Optional evidence collation
+
+Add `--collate` when many sources quote the same study or figures conflict. This adds one model pass on the same provider and auth route, including on `--re-synthesise`. It uses the synthesis model unless `--collation-model <id>` selects another (and enables collation). Normal depths retain their usual length and use one writing pass by default. For batch runs select the option at submission. A second writing batch adds cost and latency.
+
+The audit groups dependent sources, identifies possible repeated wording and preserves counterevidence. A shared passage is a lead, never proof of dependence. The final writer checks the audit against the original lanes. Review `collation-<slug>.md` alongside the final summary. The lane cache retains the option. Each pending pass saves a hidden checkpoint in the output directory so resuming an interrupted poll with unchanged inputs reuses its batch ID. Incomplete passes stop before publication. Keep checkpoints private and inspect them before removing one to pay for a fresh attempt.
+
 ## Output behavior
 
 - Normal runs create `_research-sweeper-stub.md` in the target folder before the sweep starts.

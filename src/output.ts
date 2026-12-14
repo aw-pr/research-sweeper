@@ -104,6 +104,7 @@ export function safeOutputDirReference(outputDir: string): string {
 function plannedOutputPaths(config: SweepConfig, slug: string, summaryName: string, sourcesName: string): string[] {
   const lanesDir = path.join(config.outputDir, "lanes");
   return [
+    ...(config.collate ? [path.join(config.outputDir, `collation-${slug}.md`)] : []),
     path.join(config.outputDir, `${summaryName}.md`),
     path.join(config.outputDir, `${sourcesName}.md`),
     ...config.lanes.map((lane) => path.join(lanesDir, `lane-${lane}-${slug}.md`)),
@@ -239,8 +240,9 @@ export function writeLaneFiles(
     lanesPaths.push(lanePath);
   }
 
+  const { writing: _writing, ...cacheConfig } = config;
   const outputConfig = {
-    ...config,
+    ...cacheConfig,
     outputDir: safeOutputDirReference(config.outputDir),
     ...(config.briefFile ? { briefFile: safeBriefFileReference(config.briefFile) } : {}),
   };
@@ -254,7 +256,7 @@ export function writeOutput(
   laneResults: LaneResult[],
   files: FileNames,
   synthesisModel?: string,
-  options: { allowOverwrite?: boolean } = {}
+  options: { allowOverwrite?: boolean; audit?: string; checkpoints?: string[] } = {}
 ): { summaryPath: string; sourcesPath: string; lanesPaths: string[] } {
   prepareOutputTarget(config, files, { allowOverwrite: options.allowOverwrite });
 
@@ -293,6 +295,13 @@ export function writeOutput(
     "utf-8"
   );
   fs.writeFileSync(sourcesPath, fm + sourcesBody, "utf-8");
+
+  if (options.audit) {
+    const auditPath = path.join(config.outputDir, `collation-${files.slug}.md`);
+    fs.writeFileSync(auditPath, options.audit, "utf-8");
+    console.log("Collation: " + auditPath);
+  }
+  for (const file of options.checkpoints ?? []) fs.rmSync(file, { force: true });
 
   const degraded = findDegradedLanes(laneResults);
   if (degraded.length > 0) {

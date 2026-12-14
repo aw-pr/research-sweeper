@@ -23,6 +23,12 @@ Specifically:
 5. **Verify outputs exist**: check the output folder before reporting success.
 6. **Synthesise**: default synthesis model is `claude-opus-5-5`; override via `--synthesis-model`. Rebuild a report from cached lane data without re-fetching via `--re-synthesise <folder>`. A lane or synthesis call that hits `max_tokens` is flagged, not silently accepted: a truncated lane narrative is prefixed `[TRUNCATED at max_tokens — findings incomplete]`, and a truncated synthesis markdown carries a `> [!warning]` callout. Both are generated markers, so treat them as a cue to rerun with fewer lanes or a deeper tier.
 
+## Optional evidence collation
+
+Add `--collate` when many sources quote the same study or figures conflict. This adds one model pass on the same provider and auth route, including on `--re-synthesise`. It uses the synthesis model unless `--collation-model <id>` selects another (and enables collation). Normal depths retain their usual length and use one writing pass by default. For batch runs select the option at submission. A second writing batch adds cost and latency.
+
+The audit groups dependent sources, identifies possible repeated wording and preserves counterevidence. A shared passage is a lead, never proof of dependence. The final writer checks the audit against the original lanes. Review `collation-<slug>.md` alongside the final summary. The lane cache retains the option. Each pending pass saves a hidden checkpoint in the output directory so resuming an interrupted poll with unchanged inputs reuses its batch ID. Incomplete passes stop before publication. Keep checkpoints private and inspect them before removing one to pay for a fresh attempt.
+
 ## Command surface
 
 Run from the `research-sweeper` repo root. The secure wrappers are the supported surface: they resolve keys through `op-fetch` when 1Password is configured and fall back to `.env`/`.env.local` when it is not (see Auth & billing safety).

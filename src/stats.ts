@@ -162,6 +162,17 @@ export function computeRunCost(
   isBatch: boolean,
   synthesisBatched: boolean = isBatch
 ): number | null {
+  if (tokens.collation) {
+    const { collation, ...base } = tokens;
+    const rest = computeRunCost(provider, base, models, isBatch, synthesisBatched);
+    const audit = computeRunCost(provider, {
+      lanesIn: 0, lanesOut: 0, synthesisIn: collation.tokensIn, synthesisOut: collation.tokensOut,
+      totalIn: collation.tokensIn, totalOut: collation.tokensOut,
+      openaiSynthesisCachedIn: collation.openaiCachedIn,
+      openaiSynthesisCacheWriteIn: collation.openaiCacheWriteIn,
+    }, { lane: models.lane, synthesis: collation.model }, false, collation.batched);
+    return rest === null || audit === null ? null : Math.round((rest + audit) * 1e6) / 1e6;
+  }
   const lanePricing = lookupPricing(provider, models.lane);
   const synthesisPricing = lookupPricing(provider, models.synthesis);
   if (!lanePricing || !synthesisPricing) return null;
@@ -240,6 +251,9 @@ export function buildRunStats(
   const provider = getProvider(config.provider);
   const models = provider.getModels(config, mode);
   const unpricedModels = warnUnpricedModels(config.provider, models);
+  if (tokens.collation && !lookupPricing(config.provider, tokens.collation.model) && !unpricedModels.includes(tokens.collation.model)) {
+    unpricedModels.push(tokens.collation.model);
+  }
   return {
     runId: generateRunId(config, mode),
     timestamp: new Date().toISOString(),

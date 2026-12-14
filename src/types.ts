@@ -23,6 +23,10 @@ export interface SweepConfig {
   noSearch?: boolean;
   laneModel?: "haiku" | "sonnet";
   synthesisModel?: string;
+  collate?: boolean;
+  collationModel?: string;
+  // Request-scoped only. The audit must not enter the publishable lane cache.
+  writing?: { stage: "collation" } | { stage: "final"; audit: string };
   // Generic explicit lane-model id override (provider-specific string, e.g.
   // "gemini-2.5-flash-lite"). Honoured by the Gemini provider; lets a deep
   // sweep run on a free-tier-eligible model. Claude/OpenAI ignore it.
@@ -115,7 +119,18 @@ export interface SweepJob {
   resubmittedFrom?: string;
 }
 
+export interface CollationUsage {
+  model: string;
+  batched: boolean;
+  tokensIn: number;
+  tokensOut: number;
+  reasoningOut?: number;
+  openaiCachedIn?: number;
+  openaiCacheWriteIn?: number;
+}
+
 export interface TokenBreakdown {
+  collation?: CollationUsage;
   lanesIn: number;
   lanesOut: number;
   synthesisIn: number;

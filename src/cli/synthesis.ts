@@ -1,6 +1,8 @@
 // Synthesis orchestration shared by the sync run, batch resume, and
 // --re-synthesise flows.
 
+import { createHash } from "crypto";
+import { buildSynthesisPrompt } from "../prompts";
 import * as fs from "fs";
 import * as path from "path";
 import { DEPTH_CONFIG } from "../config";
@@ -9,9 +11,9 @@ import { loadJob } from "../jobs";
 import { normaliseUrlKey, stripTrackingParams } from "../lane-schema";
 import { computeFileNames, writeOutput } from "../output";
 import { createProvider } from "../providers";
-import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes } from "../stats";
-import { thinNarrativeFloor } from "../stop-reason";
-import { Lane, LaneResult, Provider, ProviderAdapter, SweepConfig, TokenBreakdown } from "../types";
+import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes, warnUnpricedModels } from "../stats";
+import { SYNTHESIS_TRUNCATION_WARNING, thinNarrativeFloor } from "../stop-reason";
+import { CollationUsage, Lane, LaneResult, Provider, ProviderAdapter, SweepConfig, TokenBreakdown } from "../types";
 import { AuthOverrides } from "./auth-flags";
 
 export function capLaneSourcesByDepth(config: SweepConfig, laneResults: LaneResult[]): LaneResult[] {
@@ -61,21 +63,67 @@ const SYNTHESIS_BATCH_IN_PROGRESS_STATUSES = new Set([
   "canceling",
 ]);
 
-export async function runSynthesisOptimised(
-  provider: ProviderAdapter,
-  config: SweepConfig,
-  laneResults: LaneResult[],
-  sourcesName: string
-): Promise<{ markdown: string; tokensIn: number; tokensOut: number; reasoningOut?: number; openaiCachedIn?: number; openaiCacheWriteIn?: number; batched: boolean }> {
-  if (usesSyncOnlyAuth(config)) {
-    return { ...(await provider.runSynthesis(config, laneResults, sourcesName)), batched: false };
-  }
-  if (!provider.submitBatchSynthesis || !provider.collectBatchSynthesisResult) {
-    return { ...(await provider.runSynthesis(config, laneResults, sourcesName)), batched: false };
-  }
+type Pass = Awaited<ReturnType<ProviderAdapter["runSynthesis"]>> & { batched: boolean };
+type Report = Pass & { collation?: CollationUsage; audit?: string; checkpoints?: string[] };
 
-  console.log("\n  [Synthesis] Submitting as batch job...");
-  const synthBatchId = await provider.submitBatchSynthesis(config, laneResults, sourcesName);
+export async function runSynthesisOptimised(
+  provider: ProviderAdapter, config: SweepConfig, lanes: LaneResult[], sourcesName: string, sync = false
+): Promise<Report> {
+  if (!config.collate) return runPass(provider, config, lanes, sourcesName, sync);
+  fs.mkdirSync(config.outputDir, { recursive: true });
+  const checkpoints: string[] = [];
+  const auditConfig: SweepConfig = {
+    ...config, writing: { stage: "collation" }, synthesisModel: config.collationModel ?? config.synthesisModel,
+  };
+  const model = provider.getModels(auditConfig, sync ? "sync" : "batch").synthesis;
+  warnUnpricedModels(config.provider, { lane: model, synthesis: model });
+  console.log("  [Collation] Checking independent evidence with " + model);
+  const { markdown: audit, ...usage } = await runPass(provider, auditConfig, lanes, sourcesName, sync, checkpoints);
+  const finalConfig: SweepConfig = { ...config, writing: { stage: "final", audit } };
+  const result = await runPass(provider, finalConfig, lanes, sourcesName, sync, checkpoints);
+  return { ...result, audit, collation: { model, ...usage }, checkpoints };
+}
+
+// Key each pending call by the exact input and route. A failed poll or an
+// interrupted final stage must not submit a second paid collation on resume.
+async function runPass(
+  provider: ProviderAdapter, config: SweepConfig, lanes: LaneResult[], sourcesName: string,
+  sync: boolean, checkpoints?: string[]
+): Promise<Pass> {
+  const batch = !sync && !usesSyncOnlyAuth(config) && !!provider.submitBatchSynthesis && !!provider.collectBatchSynthesisResult;
+  const invoke = async (id?: string, submitted?: (id: string) => void): Promise<Pass> => {
+    if (!batch) return { ...(await provider.runSynthesis(config, lanes, sourcesName)), batched: false };
+    const batchId = id ?? await provider.submitBatchSynthesis!(config, lanes, sourcesName);
+    if (!id) submitted?.(batchId);
+    console.log("  [" + (config.writing?.stage ?? "Synthesis") + "] Batch " + batchId);
+    return collectSynthesis(provider, batchId);
+  };
+  if (!checkpoints) return invoke();
+
+  const fingerprint = createHash("sha256").update(JSON.stringify([
+    provider.provider, provider.getModels(config, batch ? "batch" : "sync").synthesis, batch,
+    config.claudeAuth, config.openaiAuth, config.geminiAuth, config.depth,
+    buildSynthesisPrompt(config, lanes, sourcesName),
+  ])).digest("hex");
+  const file = path.join(config.outputDir, ".sweep-" + config.writing!.stage + "-" + fingerprint + ".json");
+  checkpoints.push(file);
+  const save = (state: { batchId?: string; result?: Pass }) => {
+    fs.writeFileSync(file + ".tmp", JSON.stringify(state), { mode: 0o600 });
+    fs.renameSync(file + ".tmp", file);
+  };
+  const saved: { batchId?: string; result?: Pass } = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+  const result = saved.result ?? await invoke(saved.batchId, batchId => {
+    saved.batchId = batchId;
+    save(saved);
+  });
+  save({ batchId: saved.batchId, result });
+  if (!result.markdown.trim() || result.markdown.includes(SYNTHESIS_TRUNCATION_WARNING.trim())) {
+    throw new Error("Incomplete " + config.writing!.stage + " saved in " + file + ". Review before retrying.");
+  }
+  return result;
+}
+
+async function collectSynthesis(provider: ProviderAdapter, synthBatchId: string): Promise<Pass> {
   const pollMs = 10_000;
 
   while (true) {
@@ -89,7 +137,7 @@ export async function runSynthesisOptimised(
   }
 
   console.log("  [Synthesis] Collecting result...");
-  const result = await provider.collectBatchSynthesisResult(synthBatchId);
+  const result = await provider.collectBatchSynthesisResult!(synthBatchId);
   console.log(`  [Synthesis] Complete (${result.tokensIn.toLocaleString()} in / ${result.tokensOut.toLocaleString()} out)`);
   return { ...result, batched: true };
 }
@@ -156,6 +204,8 @@ export async function rerunLanes(provider: ProviderAdapter, config: SweepConfig,
 
 
 export interface ModelOverrides {
+  collate?: boolean;
+  collationModel?: string;
   synthesisModel?: string;
   rerunLanes?: Lane[];
 }
@@ -191,6 +241,9 @@ export async function reSynthesise(folder: string, batchId?: string, authOverrid
   if (authOverrides.claudeAuth) config.claudeAuth = authOverrides.claudeAuth;
   if (authOverrides.geminiAuth) config.geminiAuth = authOverrides.geminiAuth;
   if (authOverrides.openaiAuth) config.openaiAuth = authOverrides.openaiAuth;
+  if (modelOverrides.collate) config.collate = true;
+  if (modelOverrides.collationModel) config.collationModel = modelOverrides.collationModel;
+  delete config.writing;
   if (modelOverrides.synthesisModel) config.synthesisModel = modelOverrides.synthesisModel;
   const provider = createProvider(config.provider);
   const rerun = modelOverrides.rerunLanes ?? [];
@@ -213,7 +266,7 @@ Depth:    ${config.depth}
 Source:   ${source}
 `);
   const synthesis = await runSynthesisOptimised(provider, config, lanes, files.sourcesName);
-  const output = writeOutput(config, synthesis.markdown, lanes, files, synthesisModel, { allowOverwrite: true });
+  const output = writeOutput(config, synthesis.markdown, lanes, files, synthesisModel, { audit: synthesis.audit, checkpoints: synthesis.checkpoints, allowOverwrite: true });
   // Cached lanes cost nothing on this pass; only lanes re-run here are counted.
   const rerunResults = lanes.filter((lane) => rerun.includes(lane.lane));
   const lanesIn = rerunResults.reduce((sum, lane) => sum + lane.tokensIn, 0);
@@ -222,13 +275,14 @@ Source:   ${source}
   const tokens: TokenBreakdown = {
     lanesIn,
     lanesOut,
+    ...(synthesis.collation ? { collation: synthesis.collation } : {}),
     synthesisIn: synthesis.tokensIn,
     synthesisOut: synthesis.tokensOut,
-    totalIn: lanesIn + synthesis.tokensIn,
-    totalOut: lanesOut + synthesis.tokensOut,
+    totalIn: lanesIn + synthesis.tokensIn + (synthesis.collation?.tokensIn ?? 0),
+    totalOut: lanesOut + synthesis.tokensOut + (synthesis.collation?.tokensOut ?? 0),
     cacheCreateIn: rerunResults.reduce((sum, lane) => sum + (lane.cacheCreateIn || 0), 0),
     cacheReadIn: rerunResults.reduce((sum, lane) => sum + (lane.cacheReadIn || 0), 0),
-    reasoningOut: rerunResults.reduce((sum, lane) => sum + (lane.reasoningOut || 0), 0) + (synthesis.reasoningOut || 0),
+    reasoningOut: rerunResults.reduce((sum, lane) => sum + (lane.reasoningOut || 0), 0) + (synthesis.reasoningOut || 0) + (synthesis.collation?.reasoningOut ?? 0),
     ...(rerunSearchCalls !== undefined ? { claudeWebSearchCalls: rerunSearchCalls } : {}),
   };
   appendRunStats({
