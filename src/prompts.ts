@@ -55,7 +55,7 @@ The JSON object must follow this exact shape:
 
 - Every entry in "sources" must be a real document retrievable via your provided search tool. If you cannot find a source by search, do not invent one. A shorter list of real sources is always better than a long list with one fabricated entry.
 - Prefer primary sources over commentary: company filings, lab papers, government data, standards documents, conference proceedings, named-author practitioner reports.
-- Prefer recent coverage where the topic is moving fast (last 18 months) but include foundational older sources where they remain canonical.
+- Choose evidence by relevance to the question. For fast-moving topics favour the latest reliable evidence within the requested period. Retain foundational work and earlier baselines where they matter.
 - Prefer named outlets over aggregators. Avoid press releases dressed as analysis.
 - Each source's "significance" sentence must say something specific to the topic, not "this is a useful overview".
 
@@ -158,7 +158,7 @@ ${searchInstruction}
 
 Prioritise your assigned outlets, but do not limit yourself to them, include high-value sources outside the list (industry surveys, practitioner reports, government data, standards bodies, professional associations) when they offer coverage not found in the primary outlets. Prioritise quality over quantity.
 
-Search across the full date range (${config.fromYear}–${toLabel(config)}), prioritising recent coverage from the last 18 months.${briefingSection}
+Search across the full date range (${config.fromYear}–${toLabel(config)}). Use the dates of the events or measurements when describing trends.${briefingSection}
 
 Return ONLY the JSON object as defined in the system instructions. Use "${lane}" as the "lane" value and "${lc.label}" as the "label" value.`;
 }
@@ -266,7 +266,7 @@ ${STYLE_RULES}
 Additional synthesis rules:
 - Prose-led. Bullets only for genuine enumeration (e.g. three category errors, four proof points), never as primary structure.
 - Declarative headers, short and a little playful where it lands. No rhetorical-question headers.
-- Open with strength: a concrete claim, a number, or a hook. No throat-clearing.
+- Lead with the substance of the finding. Skip generic scene-setting about the passage of time.
 - Close with a punchline or implication. No recap paragraph. No "in summary".
 If you include a chart spec (for example Mermaid, Vega-Lite, Chart.js, or HTML/SVG), use colour only when it encodes meaning. For a single series, use one consistent bar/line colour and avoid per-bar rainbow styling.
 Do not describe colours in prose unless colour itself carries analytical meaning.

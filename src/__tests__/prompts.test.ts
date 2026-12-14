@@ -1,3 +1,4 @@
+import { LANE_CONFIG } from "../config";
 import { describe, expect, it } from "vitest";
 import { buildLanePrompt, buildLaneSystemPrefix, buildSynthesisPrompt, SHARED_LANE_SCAFFOLDING } from "../prompts";
 import type { Depth, SweepConfig } from "../types";
@@ -84,5 +85,30 @@ describe("narrative length by depth", () => {
 
   it("leaves no fixed paragraph count in the cached scaffolding", () => {
     expect(SHARED_LANE_SCAFFOLDING).not.toMatch(/2–4 (short )?paragraphs/);
+  });
+});
+
+describe("evidence-led time framing", () => {
+  it("keeps the requested historical period without prescribing a recent turning point", () => {
+    const fixedFrame = /(?:past|last) (?:18|eighteen) months|(?:defining|key) shift/i;
+    for (const depth of ["shallow", "standard", "deep", "mariana"] as const) {
+      const historical = { ...config(depth), fromYear: 1990, toYear: 2005 };
+      const writer = depth === "mariana"
+        ? { ...historical, writing: { stage: "final" as const, audit: "No trend established." } }
+        : historical;
+      const lane = buildLanePrompt("academic", historical);
+      expect(lane).toContain("1990–2005");
+      for (const prompt of [buildLaneSystemPrefix(historical), LANE_CONFIG.academic.systemPrompt, lane,
+        buildSynthesisPrompt(writer, [], "sources"),
+        buildSynthesisPrompt({ ...historical, writing: { stage: "collation" } }, [], "sources")]) {
+        expect(prompt).not.toMatch(fixedFrame);
+      }
+    }
+  });
+
+  it("preserves an explicit comparison window in the brief", () => {
+    const brief = { ...config("deep"), briefing: "Compare the last 18 months with the preceding period." };
+    expect(buildLanePrompt("academic", brief)).toContain(brief.briefing);
+    expect(buildSynthesisPrompt(brief, [], "sources")).toContain(brief.briefing);
   });
 });
