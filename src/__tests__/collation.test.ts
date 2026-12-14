@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { sharedPassages } from "../collation";
+import { hostConcentration, sharedPassages } from "../collation";
 import { runSynthesisOptimised } from "../cli/synthesis";
 import { computeFileNames, prepareOutputTarget, writeOutput } from "../output";
 import { buildSynthesisPrompt } from "../prompts";
@@ -41,6 +41,23 @@ describe("opt-in collation", () => {
     expect(prompt).toContain('"id":"p1"');
     expect(prompt).toContain('"id":"a1"');
     expect(prompt).not.toContain("rawText");
+  });
+
+  it("reports shared hosts by source ID without conflating hosting with replication", () => {
+    const sources = [lanes[0], { ...lanes[1], sources: [
+      { ...lanes[1].sources[0], url: "https://www.EXAMPLE.org/second" },
+      { title: "Missing", significance: "No URL" },
+      { title: "Bad", significance: "Bad URL", url: "invalid" },
+      { title: "Other", significance: "Different", url: "https://unrelated.org/" },
+    ] }];
+    expect(hostConcentration(sources)).toEqual({
+      unclassified: 2, repeatedHosts: [{ host: "example.org", count: 2, ids: ["p1", "a1"] }],
+    });
+    const audit = buildSynthesisPrompt({ ...config(), writing: { stage: "collation" } }, sources, "sources");
+    expect(audit).toContain('"ids":["p1","a1"]');
+    expect(audit).toContain("removing a dominant source");
+    expect(audit).toContain("missing perspectives");
+    expect(audit).toContain("A repository may contain unrelated studies");
   });
 
   it("keeps the ordinary single call and gives an opted-in writer both inputs", async () => {

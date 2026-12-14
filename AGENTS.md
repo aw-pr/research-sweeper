@@ -142,13 +142,19 @@ Sync lane and synthesis calls on all three providers go through the shared `src/
 
 ## Mariana deep
 
-Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument, a recommendation, contrasting examples and a plan. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
+Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument and an assessment of possible actions. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
 
 The defaults are Sonnet 5.5 research (40k output tokens per lane), Opus 5.5 evidence collation (64k) and Fable 5.2 final synthesis (96k). Both writing stages use high effort. These are ceilings including reasoning. The target is 8,000–12,000 words including tables, limited by evidence. Explicit model flags override the defaults. Batch mode waits on three sequential jobs with `--wait`. Without it, resume the original lane batch to run both writing stages.
 
 Mariana requires sourced, non-stub, untruncated lanes. The final writer gets the audit, original lane narratives and retained source register. The audit timeline is preserved exactly once. If fewer than three milestones can be dated, the audit must give a `NO_TIMELINE` reason. Check any omission before publication. Keep the executive thesis, decision criteria and limits visible. Use short inline source links, expandable evidence and decision tables. A link matching the register does not prove the claim. Check pivotal claims against the originals.
 
 Graphviz `dot` on PATH is optional. A bounded process or decision diagram renders as inline SVG. Invalid diagrams or missing Graphviz produce a warning and leave the prose intact. Mermaid is reserved for the interactive chronology. Before publishing, verify both diagram and chronology, open evidence panels and sample milestone-to-source links on desktop and mobile. Keep the audit and checkpoints private. Only the final paper is a `summary-*.md`.
+
+## Evidence-led framing
+
+Choose lanes, sources and methods to match the brief. Named outlets are optional leads. Seek local and original-language evidence where relevant, including material that could overturn the starting premise. Treat lengths and counts as guidance. Keep real consensus, uncertainty and qualitative findings visible. Model context cannot substitute for missing evidence. Mariana may recommend waiting or conclude that a general framework is unwarranted.
+
+Collation checks repeated hosts and passages, shared underlying evidence, missing perspectives, unsupported claims and sensitivity to dominant sources. A shared host can contain independent studies. The writer receives the original evidence before the provisional audit and checks it independently.
 
 ## Optional evidence collation
 
@@ -210,7 +216,7 @@ Lanes:
 - `frontier`: lab releases, model/research announcements, METR evaluations
 - `academic`: papers, benchmarks, empirical results
 - `vc`: investment theses, analyst reports, market sizing
-- `blogs`: independent analysis (Substack primary, plus Medium, LessWrong, personal blogs); also validates claims from a referenced post
+- `blogs`: independent analysis across platforms, newsletters and personal blogs; also validates claims from a referenced post
 - `tech`: practitioner & methodology sources (DORA, ThoughtWorks Radar, Martin Fowler, InfoQ, IEEE Software, ACM Queue, HBR/MIT Sloan, CNCF) for engineering practice and IT leadership
 
 Model defaults:

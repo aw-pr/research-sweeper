@@ -11,7 +11,7 @@
 
 ## Mariana deep
 
-Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument, a recommendation, contrasting examples and a plan. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
+Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument and an assessment of possible actions. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
 
 The defaults are Sonnet 5.5 research (40k output tokens per lane), Opus 5.5 evidence collation (64k) and Fable 5.2 final synthesis (96k). Both writing stages use high effort. These are ceilings including reasoning. The target is 8,000–12,000 words including tables, limited by evidence. Explicit model flags override the defaults. Batch mode waits on three sequential jobs with `--wait`. Without it, resume the original lane batch to run both writing stages.
 
@@ -35,6 +35,12 @@ Compare on the same cached evidence. Start with a completed ordinary Claude API 
 ```
 
 Check whether a widely quoted study is counted once, genuine replications and dissent survive, and the recommendation follows from the evidence. Compare elapsed time and estimated cost. The extra call can itself anchor a writer, so do not judge quality by length or citation count.
+
+## Evidence-led framing
+
+Choose lanes, sources and methods to match the brief. Named outlets are optional leads. Seek local and original-language evidence where relevant, including material that could overturn the starting premise. Treat lengths and counts as guidance. Keep real consensus, uncertainty and qualitative findings visible. Model context cannot substitute for missing evidence. Mariana may recommend waiting or conclude that a general framework is unwarranted.
+
+Collation checks repeated hosts and passages, shared underlying evidence, missing perspectives, unsupported claims and sensitivity to dominant sources. A shared host can contain independent studies. The writer receives the original evidence before the provisional audit and checks it independently.
 
 ## Optional evidence collation
 

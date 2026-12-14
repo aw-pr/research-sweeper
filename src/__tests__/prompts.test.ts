@@ -64,7 +64,7 @@ describe("brief directive placement", () => {
   });
 
   it("falls back to the default analyst persona with no directive", () => {
-    expect(buildSynthesisPrompt(config("deep"), [], "sources-test")).toContain("senior technology research analyst");
+    expect(buildSynthesisPrompt(config("deep"), [], "sources-test")).toContain("appropriate to the subject and audience");
     expect(buildLaneSystemPrefix(config("deep"))).toBe(SHARED_LANE_SCAFFOLDING);
   });
 });
@@ -73,10 +73,10 @@ describe("narrative length by depth", () => {
   const cfg = (depth: "shallow" | "standard" | "deep") =>
     ({ provider: "claude", topic: "t", fromYear: 2024, toYear: 2026, lanes: ["academic"], depth, outputDir: "o", test: false, overwrite: false }) as import("../types").SweepConfig;
 
-  it("asks deep lanes for several paragraphs and rules out a single one", () => {
+  it("gives deep lanes a target without requiring padding", () => {
     const prompt = buildLanePrompt("academic", cfg("deep"));
     expect(prompt).toContain("4–6 short paragraphs");
-    expect(prompt).toContain("A single paragraph is incomplete");
+    expect(prompt).toContain("Be shorter when the evidence warrants it");
   });
 
   it("keeps shallow lanes short", () => {
@@ -110,5 +110,34 @@ describe("evidence-led time framing", () => {
     const brief = { ...config("deep"), briefing: "Compare the last 18 months with the preceding period." };
     expect(buildLanePrompt("academic", brief)).toContain(brief.briefing);
     expect(buildSynthesisPrompt(brief, [], "sources")).toContain(brief.briefing);
+  });
+});
+
+describe("evidence-led framing", () => {
+  it("keeps outlet lists optional across the specialist lanes", () => {
+    for (const name of Object.keys(LANE_CONFIG) as SweepConfig["lanes"]) {
+      const prompt = [SHARED_LANE_SCAFFOLDING, LANE_CONFIG[name].systemPrompt, buildLanePrompt(name, config("deep"))].join("\n");
+      expect(prompt).toContain("original-language");
+      expect(prompt).toContain("optional, unordered");
+      expect(prompt).toContain("overturn");
+      expect(prompt).not.toMatch(/OUTLETS TO PRIORITISE|Substack is the primary|Primary outlet:|TARGET SOURCES|also include formal evaluation/i);
+    }
+  });
+
+  it.each(["shallow", "standard", "deep", "mariana"] as const)("does not prescribe a conclusion for %s", depth => {
+    const prompt = buildSynthesisPrompt({ ...config(depth), writing: { stage: "final", audit: "Audit marker" } }, [], "sources");
+    expect(prompt).toContain("Report consensus when warranted");
+    expect(prompt).toContain("qualitative and quantitative");
+    expect(prompt).not.toMatch(/punchline|little playful|overhyped|underreported|weak signal|senior technology|\d–\d+ (?:items|thematic|substantive)|where sources alone are thin/i);
+    const evidence = depth === "mariana" ? "Retained source register" : "## Available sources";
+    expect(prompt).toContain(evidence);
+    expect(prompt.indexOf("Audit marker")).toBeGreaterThan(prompt.indexOf(evidence));
+    if (depth === "mariana") {
+      expect(prompt).toContain("keeping current practice");
+      expect(prompt).toContain("limits of generalisation");
+      expect(prompt).not.toContain("at least two contrasting");
+    } else {
+      expect(prompt).toContain("Never use it to fill evidence gaps");
+    }
   });
 });

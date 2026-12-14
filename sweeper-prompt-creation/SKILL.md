@@ -9,7 +9,7 @@ Turn a plain-English research description into a well-formed `prompts/*.md` brie
 
 ## Mariana deep
 
-Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument, a recommendation, contrasting examples and a plan. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
+Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument and an assessment of possible actions. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
 
 The defaults are Sonnet 5.5 research (40k output tokens per lane), Opus 5.5 evidence collation (64k) and Fable 5.2 final synthesis (96k). Both writing stages use high effort. These are ceilings including reasoning. The target is 8,000–12,000 words including tables, limited by evidence. Explicit model flags override the defaults. Batch mode waits on three sequential jobs with `--wait`. Without it, resume the original lane batch to run both writing stages.
 
@@ -23,7 +23,13 @@ Mariana requires sourced, non-stub, untruncated lanes. The final writer gets the
 
 Graphviz `dot` on PATH is optional. A bounded process or decision diagram renders as inline SVG. Invalid diagrams or missing Graphviz produce a warning and leave the prose intact. Mermaid is reserved for the interactive chronology. Before publishing, verify both diagram and chronology, open evidence panels and sample milestone-to-source links on desktop and mobile. Keep the audit and checkpoints private. Only the final paper is a `summary-*.md`.
 
-For a Mariana brief ask what the reader must decide, which alternatives are credible, what evidence could reverse the recommendation and which constraints the plan must respect. Use the synthesis directive for those decisions, audience and outcomes. Ask for a worked example and a counterexample, a named owner, baseline, review date and stop condition where applicable. Mark illustrative values and proposals clearly. Leave markup and diagram syntax to the renderer. Never require every lane to repeat the same study. Assign a lead lane to trace a familiar finding and use other lanes to seek independent evidence or a contradiction.
+For Mariana, identify the decision, credible alternatives including inaction, and constraints. Ask which evidence could reverse the conclusion. Request examples where helpful. Label proposals and illustrative values. Where action is supported, specify an owner, baseline, review date and stop condition. Leave markup and diagrams to the renderer.
+
+## Evidence-led framing
+
+Choose lanes, sources and methods to match the brief. Named outlets are optional leads. Seek local and original-language evidence where relevant, including material that could overturn the starting premise. Treat lengths and counts as guidance. Keep real consensus, uncertainty and qualitative findings visible. Model context cannot substitute for missing evidence. Mariana may recommend waiting or conclude that a general framework is unwarranted.
+
+Collation checks repeated hosts and passages, shared underlying evidence, missing perspectives, unsupported claims and sensitivity to dominant sources. A shared host can contain independent studies. The writer receives the original evidence before the provisional audit and checks it independently.
 
 ## Optional evidence collation
 
@@ -67,24 +73,19 @@ Tip: Include the date range in the topic string itself: lane agents use it as a 
 
 ## Lane directive
 
-[Optional. Role the six lane agents adopt, how deep to dig, what to label or record, what to treat sceptically. Omit the heading entirely if the sweep needs no directive.]
+[Optional. Role the selected lane agents adopt, how deep to dig, what to label or record, what to treat sceptically. Omit the heading entirely if the sweep needs no directive.]
 
 ## Synthesis directive
 
-[Optional. Role, audience and register for the report. Replaces the default "senior technology research analyst" persona.]
+[Optional. Role, audience and register for the report. Replaces the default "research analyst" persona.]
 
 ## Sub-questions for synthesis to address
 
-**[Theme 1]**
+**[Theme]**
 - [Specific, answerable question]
-- [Specific, answerable question]
-- [Specific, answerable question]
+- [What evidence could change the answer?]
 
-**[Theme 2]**
-- ...
-
-**[Theme 3]**
-- ...
+[Repeat for other relevant themes as needed.]
 
 ## Suggested command
 
@@ -120,31 +121,31 @@ Add `--wait` to auto-resume when the batch finishes. Default provider is `claude
 **Topic string:**
 - One sentence, must include an explicit date range with both start and end as calendar month + year (e.g. "June 2025–April 2026"). Never use bare "present"; models anchor on literal dates
 - Name 2–4 specific dimensions (not just the topic area)
-- Seed 3–6 named tools, vendors, standards, or competitors when the topic has them (e.g. "Serena, SCIP, KuzuDB"). Concrete names give lane agents search anchors and surface comparisons a generic phrasing would miss
-- Do not name specific reports or studies in the topic string unless those studies are themselves the subject of the sweep. Every lane spends its few searches (eight at deep) on whatever the topic string names, so four named reports get searched six times over and the rest of the brief goes unsearched. Name tools and vendors there; put known studies in the lane directive with a search budget ("these are known, spend at most one search on them, and from that search still record each study's headline figures with its source; spend the rest on ..."). Without the second half no lane records the figures and the synthesis falls back on model memory for them
+- Include names only when they define scope or disambiguate the question. For open discovery, leave the field open. Label examples as non-exhaustive and actively seek alternatives.
+- Unless a study is the subject, assign a known result to one appropriate lane in the lane directive. Have it trace the primary evidence and limitations. Let the other lanes search independently for replications, contrary evidence or omissions.
 - No URLs
 - No em dashes. The topic string is stored verbatim in output frontmatter and rendered as the published subtitle; use colons, commas, or parentheses instead. Also avoid opening the topic with the brief title verbatim, so the subtitle does not just repeat the title
 
 **Directives (only these four sections reach a model):**
-- `## Topic string` and `## Sub-questions` reach both the lanes and the synthesis. `## Lane directive` reaches only the six lane agents; `## Synthesis directive` reaches only the synthesis pass. Anything under any other `##` heading is warned about at submit time and reaches nothing, so never put a role or output contract under an invented heading
+- `## Topic string` and `## Sub-questions` reach both the lanes and the synthesis. `## Lane directive` reaches only the selected lane agents; `## Synthesis directive` reaches only the synthesis pass. Anything under any other `##` heading is warned about at submit time and reaches nothing, so never put a role or output contract under an invented heading
 - Both directive sections are optional and free-form. Use them when the lanes should work at a different altitude from the report: lanes as domain specialists retrieving detail, synthesis as strategist or writer answering the question from that detail
-- Put per-claim output contracts (labelling rules, one-claim-per-bullet, recency gates, quantitative-over-adjectival) in the lane directive. Put audience, register, and house style in the synthesis directive
+- Put per-claim output contracts (labelling rules, one-claim-per-bullet, recency gates, appropriate qualitative or quantitative evidence) in the lane directive. Put audience, register, and house style in the synthesis directive
 - Keep directives short and declarative. They steer the model; they should not attempt to re-specify the JSON schema or citation rules the tool already enforces
 
 **Sub-questions:**
-- Group into 3–4 named themes, each theme is a bold heading
-- 3–4 bullets per theme, each specific and answerable
+- Organise the sub-questions into as many bold themes as the brief needs.
+- Ask distinct, answerable questions. Skip filler.
 - Questions direct evidence collection: avoid restating the topic
-- Include at least one evidence-quality question that forces skepticism (e.g. "Where is the evidence thin, anecdotal, or vendor-driven rather than independently measured?"), which keeps synthesis from laundering marketing claims as findings
-- For competitive/comparative topics: include a "Comparative positioning" theme
-- For trend topics: include a "Trend and outlook" theme
+- Ask how strong the evidence is, whether different accounts are independent and what could overturn the leading explanation.
+- Compare credible alternatives on the same criteria where appropriate.
+- For trends, test whether the data show change, continuity or insufficient evidence.
 
 **Lanes:**
 - `financial`: enterprise adoption, regulation, market structure
 - `frontier`: model releases, API changes, lab announcements
 - `academic`: papers, benchmarks, empirical findings
 - `vc`: investment narratives, analyst views
-- `blogs`: independent analysis (Substack primary, plus Medium, LessWrong, personal blogs); use for thesis-style commentary or to validate a referenced post
+- `blogs`: independent analysis across platforms, newsletters and personal blogs; use for thesis-style commentary or to validate a referenced post
 - `tech`: authoritative practitioner and methodology sources (DORA, ThoughtWorks Radar, Martin Fowler, InfoQ, IEEE Software, ACM Queue, HBR/MIT Sloan, CNCF), use for engineering practice, architecture, IT leadership topics
 
 **Depth:**
