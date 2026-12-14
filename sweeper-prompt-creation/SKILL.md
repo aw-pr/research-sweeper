@@ -7,6 +7,24 @@ description: "Draft a well-formed research brief for research-sweeper from a pla
 
 Turn a plain-English research description into a well-formed `prompts/*.md` brief, then offer to launch the sweep.
 
+## Mariana deep
+
+Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument, a recommendation, contrasting examples and a plan. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
+
+The defaults are Sonnet 5.5 research (40k output tokens per lane), Opus 5.5 evidence collation (64k) and Fable 5.2 final synthesis (96k). Both writing stages use high effort. These are ceilings including reasoning. The target is 8,000–12,000 words including tables, limited by evidence. Explicit model flags override the defaults. Batch mode waits on three sequential jobs with `--wait`. Without it, resume the original lane batch to run both writing stages.
+
+```bash
+./batch-search.sh --provider claude --claude-auth api-key \
+  --brief-file "prompts/decision.md" --from 2023 --to 2026 \
+  --depth mariana --folder decision-paper --wait
+```
+
+Mariana requires sourced, non-stub, untruncated lanes. The final writer gets the audit, original lane narratives and retained source register. The audit timeline is preserved exactly once. If fewer than three milestones can be dated, the audit must give a `NO_TIMELINE` reason. Check any omission before publication. Keep the executive thesis, decision criteria and limits visible. Use short inline source links, expandable evidence and decision tables. A link matching the register does not prove the claim. Check pivotal claims against the originals.
+
+Graphviz `dot` on PATH is optional. A bounded process or decision diagram renders as inline SVG. Invalid diagrams or missing Graphviz produce a warning and leave the prose intact. Mermaid is reserved for the interactive chronology. Before publishing, verify both diagram and chronology, open evidence panels and sample milestone-to-source links on desktop and mobile. Keep the audit and checkpoints private. Only the final paper is a `summary-*.md`.
+
+For a Mariana brief ask what the reader must decide, which alternatives are credible, what evidence could reverse the recommendation and which constraints the plan must respect. Use the synthesis directive for those decisions, audience and outcomes. Ask for a worked example and a counterexample, a named owner, baseline, review date and stop condition where applicable. Mark illustrative values and proposals clearly. Leave markup and diagram syntax to the renderer. Never require every lane to repeat the same study. Assign a lead lane to trace a familiar finding and use other lanes to seek independent evidence or a contradiction.
+
 ## Optional evidence collation
 
 Add `--collate` when many sources quote the same study or figures conflict. This adds one model pass on the same provider and auth route, including on `--re-synthesise`. It uses the synthesis model unless `--collation-model <id>` selects another (and enables collation). Normal depths retain their usual length and use one writing pass by default. For batch runs select the option at submission. A second writing batch adds cost and latency.
@@ -76,7 +94,7 @@ Manual steps (run in your own terminal if needed):
 3. `--lanes [lanes] \`
 4. `--from [YYYY] \`
 5. `--to [YYYY] \`
-6. `--depth [shallow|standard|deep] \`
+6. `--depth [shallow|standard|deep|mariana] \`
 7. `--folder "[folder-slug]"`
 
 Add `--wait` to auto-resume when the batch finishes. Default provider is `claude`; for a different provider append e.g. `--provider openai --openai-auth api-key` (batch needs the API key, not the subscription; see Provider & auth below). For a fast, model-knowledge-only run with no web search, add `--no-search`.
@@ -88,6 +106,7 @@ Add `--wait` to auto-resume when the batch finishes. Default provider is `claude
 | shallow  | 3      | 5            | 300–400 words           | Quick orientation, narrow topics  |
 | standard | 5      | 10           | 700–900 words           | Most research briefs              |
 | deep     | 8      | 25           | 1800–2400 words         | Broad or competitive topics       |
+| mariana  | 8      | 25           | 8,000–12,000 words      | Decision paper, Claude API only   |
 
 ## Notes
 
@@ -132,6 +151,7 @@ Add `--wait` to auto-resume when the batch finishes. Default provider is `claude
 - `shallow`: narrow topic, quick orientation, low cost
 - `standard`: most topics, balanced coverage (default)
 - `deep`: broad competitive landscape or historical analysis
+- `mariana`: decision paper, proposals and worked examples via the Claude API
 
 **Provider & auth (load-bearing):**
 - `--provider claude|openai|gemini` selects which provider runs the lanes + synthesis. Default is `claude`.

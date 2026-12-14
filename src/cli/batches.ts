@@ -2,6 +2,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
+import { configureMariana } from "../mariana";
 import { LANE_CONFIG } from "../config";
 import { deleteJob, jobsDir, loadJob, saveJob } from "../jobs";
 import { defaultMinLanes } from "../lane-outcomes";
@@ -19,6 +20,7 @@ export function getPollIntervalMs(rawArgs: string[]): number {
 
 export async function resumeBatch(batchId: string): Promise<void> {
   const job = loadJob(batchId);
+  configureMariana(job.config);
   const provider = getProvider(job.provider);
   provider.requireApiKey(job.config);
   const status = await provider.getBatchStatus(batchId);

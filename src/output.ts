@@ -71,6 +71,7 @@ function frontmatter(config: SweepConfig, slug: string, date: string, models?: {
   if (config.briefFile) lines.push(`brief_file: ${yamlSingleQuoted(safeBriefFileReference(config.briefFile))}`);
   if (models) {
     lines.push(`model_lane: ${models.lane}`);
+    if (config.collate) lines.push(`model_collation: ${config.collationModel ?? models.synthesis}`);
     lines.push(`model_synthesis: ${models.synthesis}`);
   }
   lines.push(`tags: [research-sweep, ${config.provider}, ${slug}]`, "---", "");

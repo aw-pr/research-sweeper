@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ClaudeAuthMode, detectClaudeAuthMode, requireApiKeyModeOrThrow } from "../auth/detect";
-import { DEPTH_CONFIG, LANE_CONFIG } from "../config";
+import { MARIANA_MODELS, DEPTH_CONFIG, LANE_CONFIG } from "../config";
 import { fallbackLaneResult, parseLaneResponse } from "../parsing";
 import { supportsEffort } from "../claude-capabilities";
 import { claudeLaneToolConfig, countClaudeSearches, extractClaudeLaneRaw, harvestClaudeSearchSources, mergeLaneSources } from "../lane-schema";
@@ -50,6 +50,7 @@ export function sonnetLaneModel(): string {
 
 // --synthesis-model (config.synthesisModel) still outranks everything.
 export function synthesisModel(config: SweepConfig): string {
+  if (config.depth === "mariana") return config.synthesisModel ?? MARIANA_MODELS.synthesis;
   return config.synthesisModel || envModel("SYNTHESIS_MODEL") || registryModel("claude", "opus") || FALLBACK_SYNTHESIS_MODEL;
 }
 
@@ -95,6 +96,7 @@ type ClaudeSdkMessage =
   | { type: string; [key: string]: unknown };
 
 function resolveLaneModel(config: SweepConfig): string {
+  if (config.depth === "mariana" && !config.laneModel) return MARIANA_MODELS.lane;
   if (config.laneModel === "sonnet") return sonnetLaneModel();
   if (config.laneModel === "haiku") return haikuLaneModel();
   return config.depth === "deep" ? sonnetLaneModel() : haikuLaneModel();
@@ -183,7 +185,9 @@ export function claudeThinkingTokens(usage: unknown): number {
 export function buildSynthesisRequestParams(config: SweepConfig, laneResults: LaneResult[], sourcesName: string, model: string): Record<string, unknown> {
   return {
     model,
-    max_tokens: DEPTH_CONFIG[config.depth].synthesisMaxTokens,
+    max_tokens: config.writing?.stage === "collation" && config.depth === "mariana"
+      ? DEPTH_CONFIG.mariana.collationMaxTokens
+      : DEPTH_CONFIG[config.depth].synthesisMaxTokens,
     ...(supportsEffort(model) ? { output_config: { effort: SYNTHESIS_EFFORT } } : {}),
     // Deliberately uncached: the synthesis prompt has no shared prefix
     // across a sweep (see stats.ts), so a cache_control breakpoint here
@@ -447,6 +451,7 @@ export class ClaudeProvider implements ProviderAdapter {
     );
     let markdown = response.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
     const stopClass = classifyStopReason(response.stop_reason);
+    if (stopClass === "pause_turn") throw new Error("Synthesis paused before completion");
     if (stopClass === "refusal") {
       throw new Error("Synthesis refused by Claude (stop_reason: refusal).");
     }
@@ -538,6 +543,7 @@ export class ClaudeProvider implements ProviderAdapter {
         const message = item.result.message;
         let markdown = message.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n");
         const stopClass = classifyStopReason(message.stop_reason);
+        if (stopClass === "pause_turn") throw new Error(`Synthesis batch ${batchId} paused before completion`);
         if (stopClass === "refusal") {
           throw new Error(`Synthesis batch ${batchId} refused by Claude (stop_reason: refusal).`);
         }

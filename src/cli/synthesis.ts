@@ -2,6 +2,7 @@
 // --re-synthesise flows.
 
 import { createHash } from "crypto";
+import { configureMariana, auditTimeline, checkMarianaLanes, finishMariana } from "../mariana";
 import { buildSynthesisPrompt } from "../prompts";
 import * as fs from "fs";
 import * as path from "path";
@@ -69,6 +70,8 @@ type Report = Pass & { collation?: CollationUsage; audit?: string; checkpoints?:
 export async function runSynthesisOptimised(
   provider: ProviderAdapter, config: SweepConfig, lanes: LaneResult[], sourcesName: string, sync = false
 ): Promise<Report> {
+  configureMariana(config);
+  if (config.depth === "mariana") checkMarianaLanes(config, lanes);
   if (!config.collate) return runPass(provider, config, lanes, sourcesName, sync);
   fs.mkdirSync(config.outputDir, { recursive: true });
   const checkpoints: string[] = [];
@@ -79,9 +82,21 @@ export async function runSynthesisOptimised(
   warnUnpricedModels(config.provider, { lane: model, synthesis: model });
   console.log("  [Collation] Checking independent evidence with " + model);
   const { markdown: audit, ...usage } = await runPass(provider, auditConfig, lanes, sourcesName, sync, checkpoints);
+  if (config.depth === "mariana" && !auditTimeline(audit)) {
+    if (!/^NO_TIMELINE\b.+/m.test(audit)) throw new Error("Missing Mariana timeline or omission reason. Review " + checkpoints[0]);
+    console.warn("Mariana collation has no timeline. Check the omission reason before publishing.");
+  }
   const finalConfig: SweepConfig = { ...config, writing: { stage: "final", audit } };
   const result = await runPass(provider, finalConfig, lanes, sourcesName, sync, checkpoints);
-  return { ...result, audit, collation: { model, ...usage }, checkpoints };
+  let markdown = result.markdown;
+  if (config.depth === "mariana") {
+    try {
+      markdown = finishMariana(markdown, audit, lanes);
+    } catch (error) {
+      throw new Error(`${(error as Error).message}. Review the saved draft in ${checkpoints[1]} before retrying.`);
+    }
+  }
+  return { ...result, markdown, audit, collation: { model, ...usage }, checkpoints };
 }
 
 // Key each pending call by the exact input and route. A failed poll or an
@@ -204,6 +219,7 @@ export async function rerunLanes(provider: ProviderAdapter, config: SweepConfig,
 
 
 export interface ModelOverrides {
+  depth?: SweepConfig["depth"];
   collate?: boolean;
   collationModel?: string;
   synthesisModel?: string;
@@ -241,10 +257,16 @@ export async function reSynthesise(folder: string, batchId?: string, authOverrid
   if (authOverrides.claudeAuth) config.claudeAuth = authOverrides.claudeAuth;
   if (authOverrides.geminiAuth) config.geminiAuth = authOverrides.geminiAuth;
   if (authOverrides.openaiAuth) config.openaiAuth = authOverrides.openaiAuth;
+  if (modelOverrides.depth && modelOverrides.depth !== config.depth) {
+    if (modelOverrides.depth !== "mariana") throw new Error("Cached sweeps can only change depth to mariana");
+    config.depth = "mariana";
+    config.synthesisModel = undefined;
+  }
   if (modelOverrides.collate) config.collate = true;
   if (modelOverrides.collationModel) config.collationModel = modelOverrides.collationModel;
   delete config.writing;
   if (modelOverrides.synthesisModel) config.synthesisModel = modelOverrides.synthesisModel;
+  configureMariana(config);
   const provider = createProvider(config.provider);
   const rerun = modelOverrides.rerunLanes ?? [];
   if (rerun.length > 0) {

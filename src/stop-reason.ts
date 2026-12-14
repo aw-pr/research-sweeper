@@ -73,7 +73,7 @@ export function markNarrativeStub(narrative: string): string {
 // Narrative length below which a complete lane is worth a second look: it
 // parsed and carries sources, but wrote one paragraph where the depth asks for
 // several. Advisory only; the text is valid and is published unmarked.
-const THIN_NARRATIVE_FLOOR_CHARS: Record<Depth, number> = { shallow: 0, standard: 700, deep: 1800 };
+const THIN_NARRATIVE_FLOOR_CHARS: Record<Depth, number> = { shallow: 0, standard: 700, deep: 1800, mariana: 1800 };
 
 /** Returns the depth's floor when the narrative falls short of it, else null. */
 export function thinNarrativeFloor(narrative: string, depth: Depth): number | null {

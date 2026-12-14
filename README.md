@@ -9,6 +9,33 @@
 - Runs up to 6 parallel research lanes (`financial`, `frontier`, `academic`, `vc`, `blogs`, `tech`) as independent Claude, OpenAI, or Gemini agent calls. Claude API lanes are instructed to use web search and receive `web_search_20250305` plus a schema-submission tool under `tool_choice: any`; that forces some tool use, but does not independently guarantee a web-search invocation. Models that reject forced `tool_choice` (Sonnet 5.5, the deep-lane default, plus Opus 5.5, Fable 5.1, and any id not on the allowlist in `src/claude-capabilities.ts`) get `tool_choice: auto` plus a prompt instruction to call the tool instead. OpenAI API-key lanes force `web_search` via `tool_choice`; Gemini lanes use Google Search grounding (model-decided, not forced). Lane output is schema-enforced wherever the route can carry a schema (OpenAI api-key strict JSON schema, Codex SDK turn `outputSchema`, Claude api-key submission tool with `strict: true`); a tolerant parser covers the Claude OAuth and Gemini routes. Sources are URL-normalised and deduplicated globally across lanes before depth caps. `model_context` is empty for shallow sweeps and optional up to about 80/120 words for standard/deep. Each run records per-lane `parseModes` in `runs/stats.json`.
 - Synthesises lane outputs into a single Obsidian-ready summary plus a deduplicated sources file. Sweeps go through the Anthropic, OpenAI, and Gemini Batch APIs by default for cost reduction; `--sync` runs them immediately instead.
 
+## Mariana deep
+
+Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument, a recommendation, contrasting examples and a plan. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
+
+The defaults are Sonnet 5.5 research (40k output tokens per lane), Opus 5.5 evidence collation (64k) and Fable 5.2 final synthesis (96k). Both writing stages use high effort. These are ceilings including reasoning. The target is 8,000–12,000 words including tables, limited by evidence. Explicit model flags override the defaults. Batch mode waits on three sequential jobs with `--wait`. Without it, resume the original lane batch to run both writing stages.
+
+```bash
+./batch-search.sh --provider claude --claude-auth api-key \
+  --brief-file "prompts/decision.md" --from 2023 --to 2026 \
+  --depth mariana --folder decision-paper --wait
+```
+
+Mariana requires sourced, non-stub, untruncated lanes. The final writer gets the audit, original lane narratives and retained source register. The audit timeline is preserved exactly once. If fewer than three milestones can be dated, the audit must give a `NO_TIMELINE` reason. Check any omission before publication. Keep the executive thesis, decision criteria and limits visible. Use short inline source links, expandable evidence and decision tables. A link matching the register does not prove the claim. Check pivotal claims against the originals.
+
+Graphviz `dot` on PATH is optional. A bounded process or decision diagram renders as inline SVG. Invalid diagrams or missing Graphviz produce a warning and leave the prose intact. Mermaid is reserved for the interactive chronology. Before publishing, verify both diagram and chronology, open evidence panels and sample milestone-to-source links on desktop and mobile. Keep the audit and checkpoints private. Only the final paper is a `summary-*.md`.
+
+### Comparing writing methods
+
+Compare on the same cached evidence. Start with a completed ordinary Claude API sweep, copy just its `lanes` directory into a new sibling folder under the configured output root and run the following on that copy. Re-synthesis rewrites the selected folder. Using the same depth and writer isolates the effect of adding an audit. To test the long-form method separately, use a second copy and replace `--collate` with `--depth mariana`. Neither option searches again unless lanes are explicitly rerun.
+
+```bash
+./run-secure-sweep.sh --provider claude --claude-auth api-key \
+  --re-synthesise decision-audit-copy --collate
+```
+
+Check whether a widely quoted study is counted once, genuine replications and dissent survive, and the recommendation follows from the evidence. Compare elapsed time and estimated cost. The extra call can itself anchor a writer, so do not judge quality by length or citation count.
+
 ## Optional evidence collation
 
 Add `--collate` when many sources quote the same study or figures conflict. This adds one model pass on the same provider and auth route, including on `--re-synthesise`. It uses the synthesis model unless `--collation-model <id>` selects another (and enables collation). Normal depths retain their usual length and use one writing pass by default. For batch runs select the option at submission. A second writing batch adds cost and latency.
@@ -271,6 +298,7 @@ Each sweep writes to `<output-folder>/`:
 |---|---|
 | `_research-sweeper-stub.md` | Placeholder written before lanes start, so the folder exists while a batch is pending. It is left in place afterwards |
 | `summary-<slug>.md` | Synthesised cross-lane narrative with section headings; deep and standard sweeps also include a Mermaid `timeline` of dated milestones (granularity scaled to span; omitted on shallow sweeps or when fewer than three events are datable) |
+| `collation-<slug>.md` | Evidence audit for Mariana and opt-in collated sweeps |
 | `sources-<slug>.md` | Deduplicated, dated source list across all lanes |
 | `lanes/lane-<name>-<slug>.md` | Per-lane markdown with narrative and citations |
 | `lanes/lanes-<slug>.json` | Structured lane payload for re-synthesis |

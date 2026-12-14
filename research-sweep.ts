@@ -6,6 +6,7 @@ import { parseBriefFile, warnOnIgnoredSections } from "./src/brief";
 import { DEPTH_CONFIG, LANE_CONFIG } from "./src/config";
 import { runAuthCheck } from "./src/auth-check";
 import { loadDotEnv, researchRoot } from "./src/env";
+import { configureMariana } from "./src/mariana";
 import { saveJob } from "./src/jobs";
 import { classifyLaneOutcomes, defaultMinLanes } from "./src/lane-outcomes";
 import { computeFileNames, prepareOutputTarget, writeOutput } from "./src/output";
@@ -48,7 +49,7 @@ const RUN_FLAG_HANDLERS: Record<string, FlagHandler> = {
     config.lanes = nextArg().split(",").map((lane) => lane.trim()) as SweepConfig["lanes"];
   },
   "--depth": (config, nextArg) => {
-    config.depth = nextArg() as SweepConfig["depth"];
+    config.depth = parseDepth(nextArg());
   },
   "--folder": (config, nextArg) => {
     config.outputDir = path.join(researchRoot(), nextArg());
@@ -94,6 +95,12 @@ const RUN_FLAG_HANDLERS: Record<string, FlagHandler> = {
   "--openai-auth": authFlagHandler("--openai-auth"),
 };
 
+function parseDepth(value: string): SweepConfig["depth"] {
+  if (value === "mariana-deep") return "mariana";
+  if (!Object.prototype.hasOwnProperty.call(DEPTH_CONFIG, value)) throw new Error("Unknown depth: " + value);
+  return value as SweepConfig["depth"];
+}
+
 function parseArgs(): Partial<SweepConfig> {
   const args = process.argv.slice(2);
   const config: Partial<SweepConfig> = { provider: "claude", overwrite: false };
@@ -130,13 +137,13 @@ async function resolveConfig(partial: Partial<SweepConfig>): Promise<SweepConfig
     toYear = toYearValue === "" ? null : parseInt(toYearValue, 10);
   }
 
-  let lanes = partial.lanes;
+  let lanes = partial.lanes ?? (partial.depth === "mariana" ? Object.keys(LANE_CONFIG) as Lane[] : undefined);
   if (!lanes) {
     const laneStr = await promptUser("Source lanes (financial, frontier, academic, vc, blogs, tech — comma separated)", "financial,frontier,academic,vc,blogs,tech");
     lanes = laneStr.split(",").map((lane) => lane.trim()) as SweepConfig["lanes"];
   }
 
-  const depth = partial.depth || ((await promptUser("Depth (shallow/standard/deep)", "shallow")) as SweepConfig["depth"]);
+  const depth = partial.depth || parseDepth(await promptUser("Depth (shallow/standard/deep/mariana)", "shallow"));
   let outputDir = partial.outputDir;
   if (!outputDir) {
     const defaultFolder = topic.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
@@ -190,6 +197,7 @@ Run flags (any of topic/from/lanes/depth/folder left out is prompted for):
   --sync                        run now and wait for the result (default is --batch)
   --wait | --wait-all           after a batch submit, poll and collect this job / every pending job
   --poll <seconds>              polling interval for --wait / --wait-all (default 30)
+  --depth mariana               Claude API only, six deep lanes by default, Opus audit and Fable decision paper
   --collate                     audit shared evidence before synthesis (one extra model call)
   --collation-model <id>        select the audit model on the same provider (implies --collate)
   --synthesis-model <id>        override the synthesis model
@@ -261,6 +269,7 @@ async function main(): Promise<void> {
     }
     await reSynthesise(folder, fromBatchIndex !== -1 ? rawArgs[fromBatchIndex + 1] : undefined, parseAuthOverrides(rawArgs), {
       synthesisModel: valueAfter("--synthesis-model"),
+      depth: rawArgs.includes("--depth") ? parseDepth(valueAfter("--depth") ?? "") : undefined,
       collate: rawArgs.includes("--collate") || rawArgs.includes("--collation-model"),
       collationModel: valueAfter("--collation-model"),
       rerunLanes: (valueAfter("--rerun-lanes") ?? "").split(",").map((lane) => lane.trim()).filter(Boolean) as Lane[],
@@ -291,11 +300,15 @@ async function main(): Promise<void> {
 
   const partial = parseArgs();
   const config = await resolveConfig(partial);
+  configureMariana(config);
   const provider = getProvider(config.provider);
   provider.requireApiKey(config);
 
   const validLanes = config.lanes.filter((lane) => Boolean(LANE_CONFIG[lane]));
   if (validLanes.length === 0) throw new Error("Error: no valid lanes specified. Valid options: financial, frontier, academic, vc, blogs, tech");
+  if (config.depth === "mariana" && (validLanes.length !== config.lanes.length || new Set(validLanes).size !== validLanes.length)) {
+    throw new Error("Mariana requires distinct valid lane names");
+  }
   config.lanes = validLanes;
 
   const files = computeFileNames(config.topic);

@@ -1,6 +1,6 @@
 export type Provider = "claude" | "openai" | "gemini";
 export type Lane = "financial" | "frontier" | "academic" | "vc" | "blogs" | "tech";
-export type Depth = "shallow" | "standard" | "deep";
+export type Depth = "shallow" | "standard" | "deep" | "mariana";
 
 export interface SweepConfig {
   provider: Provider;
@@ -101,6 +101,7 @@ export interface DepthDefinition {
   sourcesPerLane: number;
   laneMaxTokens: number;
   synthesisMaxTokens: number;
+  collationMaxTokens?: number;
   description: string;
   synthGuide: string;
 }
