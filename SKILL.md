@@ -37,7 +37,7 @@ The defaults are Sonnet 5.5 research (40k output tokens per lane), Opus 5.5 evid
 
 Mariana requires sourced, non-stub, untruncated lanes. The final writer gets the audit, original lane narratives and retained source register. The audit timeline is preserved exactly once. If fewer than three milestones can be dated, the audit must give a `NO_TIMELINE` reason. Check any omission before publication. Keep the executive thesis, decision criteria and limits visible. Use short inline source links, expandable evidence and decision tables. A link matching the register does not prove the claim. Check pivotal claims against the originals.
 
-Graphviz `dot` on PATH is optional. A bounded process or decision diagram renders as inline SVG. Invalid diagrams or missing Graphviz produce a warning and leave the prose intact. Mermaid is reserved for the interactive chronology. Before publishing, verify both diagram and chronology, open evidence panels and sample milestone-to-source links on desktop and mobile. Keep the audit and checkpoints private. Only the final paper is a `summary-*.md`.
+Graphviz `dot` on PATH is optional. A bounded process or decision diagram carries a versioned specification and renders as a square navy SVG. Without Graphviz the specification and text alternative survive for downstream rendering. Invalid or duplicate diagrams fail validation. Mermaid is reserved for the interactive chronology. Before publishing, verify both diagram and chronology, open evidence panels and sample milestone-to-source links on desktop and mobile. Keep the audit and checkpoints private. Only the final paper is a `summary-*.md`.
 
 ## Evidence-led framing
 

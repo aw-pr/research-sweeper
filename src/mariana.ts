@@ -1,4 +1,4 @@
-import { execFileSync } from "child_process";
+import { diagramFigure, diagramSvg, researchDiagram } from "./research-diagram";
 import { MARIANA_MODELS } from "./config";
 import { sourceRegister } from "./collation";
 import { LaneResult, SweepConfig } from "./types";
@@ -48,57 +48,17 @@ export function preserveTimeline(markdown: string, audit: string): string {
   return [body.slice(0, at).trimEnd(), "## Timeline", timeline, body.slice(at).trimStart()].filter(Boolean).join("\n\n");
 }
 
-function label(text: unknown): string {
-  if (typeof text !== "string" || !text.trim() || text.length > 80 || /[<>\x00-\x1f]/.test(text)) {
-    throw new Error("Diagram labels must be short plain text");
-  }
-  const lines: string[] = [];
-  for (const word of text.trim().split(/\s+/)) {
-    const last = lines[lines.length - 1];
-    if (last && last.length + word.length < 21) lines[lines.length - 1] += " " + word;
-    else lines.push(word);
-  }
-  return JSON.stringify(lines.join("\n"));
-}
-
-// Only the layout and quoted labels enter DOT. Never execute model-written
-// Graphviz directives, open external assets or interpolate shell commands.
 export function diagramDot(json: string): string {
-  const { steps, cycle, yes } = JSON.parse(json);
-  if (!Array.isArray(steps) || steps.length < 2 || steps.length > 6) throw new Error("Expected 2–6 diagram steps");
-  const decisions = typeof steps[0] !== "string";
-  const dot = [
-    'digraph report {',
-    'graph [bgcolor="white", ranksep=.4, nodesep=.15, pad=.08]',
-    'node [shape=box,style="rounded,filled",fontname="Arial",fontsize=16,fontcolor="#102646",color="#83a6ce",fillcolor="#eff6ff"]',
-    'edge [fontname="Arial",fontsize=14,fontcolor="#194e91",color="#326bb3",arrowsize=.65,penwidth=1.5]',
-  ];
-  steps.forEach((step, i) => {
-    dot.push(`n${i} [label=${label(decisions ? step.question : step)}]`);
-    if (decisions) {
-      dot.push(`{rank=same; n${i}; r${i} [label=${label(step.no)},fillcolor="#fff7e7",color="#b57920"]}`);
-      dot.push(`n${i} -> r${i} [label=" No ",color="#b57920"]`);
-    }
-    if (i) dot.push(`n${i - 1} -> n${i} [weight=50,label="${decisions ? " Yes" : ""}"]`);
-  });
-  const last = "n" + (steps.length - 1);
-  if (decisions) {
-    dot.push(`outcome [label=${label(yes)},fillcolor="#e3f7ef",color="#31816c"]`, last + ' -> outcome [label=" Yes"]');
-  } else if (cycle === true) dot.push(last + ':e -> n0:e [constraint=false,color="#31816c"]');
-  return dot.join("\n") + "\n}";
+  return researchDiagram(json).dot;
 }
 
 export function renderDiagram(json: string): string {
+  const diagram = researchDiagram(json);
   try {
-    const svg = execFileSync("dot", ["-Tsvg"], {
-      input: diagramDot(json), encoding: "utf8", timeout: 5000, maxBuffer: 200000, stdio: ["pipe", "pipe", "pipe"],
-    });
-    const body = svg.slice(svg.indexOf("<svg ")).replace(/<!--[\s\S]*?-->/g, "").replace(/>\s+</g, "><").trim();
-    if (!body.startsWith("<svg ") || !body.endsWith("</svg>")) throw new Error("Missing SVG");
-    return '<figure class="delegation-figure">' + body.replace("<svg ", '<svg aria-hidden="true" style="display:block;max-width:100%;height:auto;margin:auto" ') + "</figure>";
+    return diagramFigure(diagram, diagramSvg(diagram.dot));
   } catch (error) {
-    console.warn("Diagram omitted. Retain the prose and review the diagram specification.", (error as Error).message);
-    return "";
+    console.warn("Diagram preview unavailable. Retained the specification and text.", (error as Error).message);
+    return diagramFigure(diagram, "");
   }
 }
 
@@ -132,8 +92,10 @@ export function finishMariana(draft: string, audit: string, lanes: LaneResult[])
     return '<div class="report-comparison">\n\n' + table + "\n\n</div>";
   });
   let diagrams = 0;
-  body = body.replace(/^```diagram\s*\n([\s\S]*?)^```[ \t]*$/gm, (_, json: string) =>
-    ++diagrams === 1 ? renderDiagram(json) : "");
+  body = body.replace(/^```diagram\s*\n([\s\S]*?)^```[ \t]*$/gm, (_, json: string) => {
+    if (++diagrams > 1) throw new Error("Expected a single Mariana diagram");
+    return "\n" + renderDiagram(json) + "\n";
+  });
   if (/^```(?:diagram|mermaid)\b/im.test(body.replace(timelines, ""))) {
     throw new Error("Unexpected or unfinished diagram in Mariana draft");
   }

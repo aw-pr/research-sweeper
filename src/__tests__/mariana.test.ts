@@ -5,6 +5,7 @@ import { tmpdir } from "os";
 import { buildLaneRequestParams, buildSynthesisRequestParams, ClaudeProvider } from "../providers/claude";
 import { runSynthesisOptimised } from "../cli/synthesis";
 import { buildSynthesisPrompt } from "../prompts";
+import { diagramFromToken, researchDiagram } from "../research-diagram";
 import { computeFileNames, writeOutput } from "../output";
 import { auditTimeline, checkMarianaLanes, configureMariana, diagramDot, finishMariana, preserveTimeline } from "../mariana";
 import type { LaneResult, SweepConfig } from "../types";
@@ -68,6 +69,9 @@ describe("Mariana deep", () => {
     try {
       const result = finishMariana(paper + '\n\n```diagram\n{"steps":["Prepare","Review"]}\n```', audit, lanes);
       expect(result).not.toContain("```diagram");
+      expect(result).toContain("Prepare → Review");
+      expect(result).toContain('data-research-diagram="v1.');
+      expect(result).not.toContain("<svg");
       expect(result).toContain("Test a change.");
       expect(warning).toHaveBeenCalled();
     } finally {
@@ -111,13 +115,26 @@ describe("Mariana deep", () => {
     expect(() => diagramDot('{"steps":["<img>","ok"]}')).toThrow();
     expect(() => diagramDot('{"steps":[]}')).toThrow();
   });
+  it("round trips the versioned decision diagram and rejects incompatible inputs", () => {
+    const spec = { steps: [{ question: "Ready?", no: "Wait" }, { question: "Safe?", no: "Stop" }], yes: "Go" };
+    const diagram = researchDiagram(JSON.stringify(spec));
+    expect(diagramFromToken(diagram.token)).toEqual(diagram);
+    expect(diagram.dot).toContain('fillcolor="#253453"');
+    expect(diagram.dot).not.toContain("rounded");
+    expect(diagram.alt).toContain("Safe? No: Stop. Yes: Go");
+    expect(() => diagramFromToken(diagram.token.replace("v1.", "v2."))).toThrow(/version/);
+    expect(() => diagramDot(JSON.stringify({ ...spec, cycle: true }))).toThrow();
+    expect(() => diagramDot('{"steps":["A","B"],"cycle":"false"}')).toThrow();
+    const block = '\n\n```diagram\n{"steps":["Design","Test"]}\n```';
+    expect(() => finishMariana(paper + block + block, audit, lanes)).toThrow(/single/);
+  });
   it("writes one importable summary, a separate audit, clean cache, linked citations and collapsible detail", async () => {
     const outputDir = mkdtempSync(path.join(tmpdir(), "mariana-"));
     try {
       const c = { ...config, outputDir };
       const provider = new ClaudeProvider();
       const calls = vi.spyOn(provider, "runSynthesis").mockImplementation(async cfg => ({
-        markdown: cfg.writing?.stage === "collation" ? audit : paper, tokensIn: 5, tokensOut: 10,
+        markdown: cfg.writing?.stage === "collation" ? audit : paper + '\n\n```diagram\n{"steps":["Design","Test"],"cycle":true}\n```', tokensIn: 5, tokensOut: 10,
       }));
       const files = computeFileNames(c.topic);
       const result = await runSynthesisOptimised(provider, c, lanes, files.sourcesName, true);
@@ -125,6 +142,8 @@ describe("Mariana deep", () => {
       const out = writeOutput(c, result.markdown, lanes, files, c.synthesisModel, result);
       const text = readFileSync(out.summaryPath, "utf8");
       for (const value of [timeline, "[the trial](https://example.org/trial)", '<details class="report-evidence">', "model_collation: claude-opus-5-5", "model_synthesis: claude-fable-5-2"]) expect(text).toContain(value);
+      const token = /data-research-diagram="([^"]+)"/.exec(text)?.[1];
+      expect(diagramFromToken(token ?? "").alt).toEqual("Design → Test → Design");
       expect(text).not.toContain("Origin: a1");
       expect(readFileSync(path.join(outputDir, "collation-delivery.md"), "utf8")).toEqual(audit);
     } finally { rmSync(outputDir, { recursive: true, force: true }); }
