@@ -8,6 +8,7 @@ import { DEPTH_CONFIG, LANE_CONFIG } from "../config";
 import { fallbackLaneResult, parseLaneResponse } from "../parsing";
 import { LANE_RESPONSE_SCHEMA, OPENAI_LANE_TEXT_FORMAT, openaiLaneToolConfig } from "../lane-schema";
 import { withTransientRetry } from "../retry";
+import { monitorOperation, observeBatchItem } from "../finops-monitor";
 import { appendSynthesisTruncationWarning, isOpenAIResponseTruncated, markNarrativeTruncated } from "../stop-reason";
 import { assembleLaneResult, emptyLaneResult, finalizeLaneResults } from "../batch-collect";
 import { buildLanePrompt, buildSynthesisPrompt, buildLaneSystemPrefix } from "../prompts";
@@ -202,15 +203,19 @@ export class OpenAIProvider implements ProviderAdapter {
       let openaiCacheWriteIn: number | undefined;
       if (this.resolveAuthMode(config) === "api_key") {
         const client = this.getClient();
-        const response = await withOpenAIRetry(definition.label, () => client.responses.create({
-          model,
-          input: responseInputItem(buildLanePrompt(lane, config)),
-          instructions: `${buildLaneSystemPrefix(config)}\n\n${definition.systemPrompt}`,
-          ...(openaiLaneToolConfig(!!config.noSearch) as Pick<OpenAI.Responses.ResponseCreateParamsNonStreaming, "tools" | "tool_choice">),
-          text: OPENAI_LANE_TEXT_FORMAT,
-          reasoning: { effort: LANE_REASONING_EFFORT },
-          max_output_tokens: DEPTH_CONFIG[config.depth].laneMaxTokens,
-        }));
+        const attempt = monitorOperation("openai", "lane", model, "standard");
+        const response = await withOpenAIRetry(definition.label, () => {
+          const params: OpenAI.Responses.ResponseCreateParamsNonStreaming = {
+            model,
+            input: responseInputItem(buildLanePrompt(lane, config)),
+            instructions: `${buildLaneSystemPrefix(config)}\n\n${definition.systemPrompt}`,
+            ...(openaiLaneToolConfig(!!config.noSearch) as Pick<OpenAI.Responses.ResponseCreateParamsNonStreaming, "tools" | "tool_choice">),
+            text: OPENAI_LANE_TEXT_FORMAT,
+            reasoning: { effort: LANE_REASONING_EFFORT },
+            max_output_tokens: DEPTH_CONFIG[config.depth].laneMaxTokens,
+          };
+          return attempt(() => client.responses.create(params));
+        });
         rawText = extractOutputText(response);
         const usage = extractOpenAIUsage(response);
         tokensIn = usage.tokensIn;
@@ -288,12 +293,16 @@ export class OpenAIProvider implements ProviderAdapter {
 
     if (this.resolveAuthMode(config) === "api_key") {
       const client = this.getClient();
-      const response = await withOpenAIRetry("Synthesis", () => client.responses.create({
-        model,
-        input: responseInputItem(buildSynthesisPrompt(config, laneResults, sourcesName)),
-        reasoning: { effort: SYNTHESIS_REASONING_EFFORT },
-        max_output_tokens: DEPTH_CONFIG[config.depth].synthesisMaxTokens,
-      }));
+      const attempt = monitorOperation("openai", "synthesis", model, "standard");
+      const response = await withOpenAIRetry("Synthesis", () => {
+        const params: OpenAI.Responses.ResponseCreateParamsNonStreaming = {
+          model,
+          input: responseInputItem(buildSynthesisPrompt(config, laneResults, sourcesName)),
+          reasoning: { effort: SYNTHESIS_REASONING_EFFORT },
+          max_output_tokens: DEPTH_CONFIG[config.depth].synthesisMaxTokens,
+        };
+        return attempt(() => client.responses.create(params));
+      });
       markdown = extractOutputText(response);
       const usage = extractOpenAIUsage(response);
       tokensIn = usage.tokensIn;
@@ -380,6 +389,7 @@ export class OpenAIProvider implements ProviderAdapter {
 
     for (const item of items) {
       if (item.custom_id !== "synthesis") continue;
+      await observeBatchItem("openai", "synthesis", batchId, item);
       if (item.error) throw new Error(`Synthesis batch ${batchId} request failed: ${item.error.message || "unknown error"}`);
       const responseStatus = item.response?.status_code;
       const body = item.response?.body;
@@ -431,6 +441,7 @@ export class OpenAIProvider implements ProviderAdapter {
         console.warn(`  [${lane}] Unknown lane in batch result — skipping (likely a stale batch from before a rename)`);
         continue;
       }
+      await observeBatchItem("openai", "lane", batchId, item);
       const batchModel = LANE_MODEL_BATCH;
       if (item.error) {
         laneMap.set(lane, emptyLaneResult(lane, definition.label, `Batch result: ${item.error.message}`, batchModel));

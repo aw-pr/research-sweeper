@@ -7,6 +7,7 @@ import { claudeLaneToolConfig, countClaudeSearches, extractClaudeLaneRaw, harves
 import { buildLanePrompt, buildSynthesisPrompt, buildLaneSystemPrefix } from "../prompts";
 import { envModel, registryModel } from "../model-registry";
 import { withTransientRetry } from "../retry";
+import { monitorOperation, observeBatchItem } from "../finops-monitor";
 import {
   appendSynthesisTruncationWarning,
   classifyStopReason,
@@ -336,7 +337,11 @@ export class ClaudeProvider implements ProviderAdapter {
 
       const createFn = client.messages.create.bind(client.messages) as unknown as (params: Record<string, unknown>) => Promise<ClaudeMessageLike>;
 
-      let response = await withClaudeRetry(definition.label, () => createFn(requestParams));
+      const send = () => {
+        const attempt = monitorOperation("anthropic", "lane", requestParams.model, "standard");
+        return withClaudeRetry(definition.label, () => attempt(() => createFn(requestParams)));
+      };
+      let response = await send();
 
       // pause_turn: the server-side web_search loop hit its internal round
       // cap (default 10) and can be resumed by resending the paused
@@ -348,7 +353,7 @@ export class ClaudeProvider implements ProviderAdapter {
       while (classifyStopReason(response.stop_reason) === "pause_turn" && continuations < MAX_PAUSE_TURN_CONTINUATIONS) {
         continuations++;
         messages.push({ role: "assistant", content: response.content });
-        response = await withClaudeRetry(definition.label, () => createFn(requestParams));
+        response = await send();
       }
 
       const content = response.content;
@@ -446,9 +451,10 @@ export class ClaudeProvider implements ProviderAdapter {
     const params = buildSynthesisRequestParams(config, laneResults, sourcesName, this.getModels(config, "sync").synthesis);
     // Streamed so the synthesis cap is not bound by the SDK's refusal of
     // non-streaming requests it expects to outlast ten minutes.
-    const response = await withClaudeRetry("Synthesis", () =>
+    const attempt = monitorOperation("anthropic", "synthesis", params.model, "stream");
+    const response = await withClaudeRetry("Synthesis", () => attempt(() =>
       client.messages.stream(params as unknown as Anthropic.MessageStreamParams).finalMessage()
-    );
+    ));
     let markdown = response.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
     const stopClass = classifyStopReason(response.stop_reason);
     if (stopClass === "pause_turn") throw new Error("Synthesis paused before completion");
@@ -539,7 +545,9 @@ export class ClaudeProvider implements ProviderAdapter {
     }
     const client = this.getClient();
     for await (const item of await client.messages.batches.results(batchId)) {
-      if (item.custom_id === "synthesis" && item.result.type === "succeeded") {
+      if (item.custom_id !== "synthesis") continue;
+      await observeBatchItem("anthropic", "synthesis", batchId, item);
+      if (item.result.type === "succeeded") {
         const message = item.result.message;
         let markdown = message.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n");
         const stopClass = classifyStopReason(message.stop_reason);
@@ -589,6 +597,7 @@ export class ClaudeProvider implements ProviderAdapter {
         console.warn(`  [${lane}] Unknown lane in batch result — skipping (likely a stale batch from before a rename)`);
         continue;
       }
+      await observeBatchItem("anthropic", "lane", batchId, item, submittedModel);
       if (item.result.type !== "succeeded") {
         laneResultMap.set(lane, emptyLaneResult(lane, definition.label, `Batch result: ${item.result.type}`, fallbackModel));
         continue;
