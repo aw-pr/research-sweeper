@@ -81,6 +81,11 @@ describe("computeRunCost", () => {
     expect(cost).toBeCloseTo(8.35, 6);
   });
 
+  it.each([["claude-opus-5-6", 17.0], ["claude-sonnet-5-6", 8.6]])("prices %s with its $0.20 cache-read rate", (model, want) => {
+    const cached: TokenBreakdown = { ...baseTokens, cacheReadIn: 1_000_000 };
+    expect(computeRunCost("claude", cached, { lane: model, synthesis: model }, false)).toBeCloseTo(want, 6);
+  });
+
   it("prices claude-opus-5-5 at $4/$20 with its $0.20 cache-read rate", () => {
     const models: ProviderModels = { lane: "claude-opus-5-5", synthesis: "claude-opus-5-5" };
     // lanes 1M * $4 + 0.5M * $20 = $14; synthesis 0.2M * $4 + 0.1M * $20 = $2.8
