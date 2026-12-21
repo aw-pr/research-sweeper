@@ -13,9 +13,6 @@ function assertLaneDefinition(lane: string, value: unknown): asserts value is La
   if (!value || typeof value !== "object") throw new Error(`Invalid lane config for "${lane}"`);
   const record = value as Record<string, unknown>;
   if (typeof record.label !== "string") throw new Error(`Lane "${lane}" missing label`);
-  if (!Array.isArray(record.outlets) || !record.outlets.every((item) => typeof item === "string")) {
-    throw new Error(`Lane "${lane}" outlets must be string[]`);
-  }
   if (typeof record.searchFocus !== "string") throw new Error(`Lane "${lane}" missing searchFocus`);
   if (typeof record.systemPrompt !== "string") throw new Error(`Lane "${lane}" missing systemPrompt`);
 }

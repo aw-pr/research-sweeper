@@ -152,7 +152,7 @@ Graphviz `dot` on PATH is optional. A bounded process or decision diagram render
 
 ## Evidence-led framing
 
-Choose lanes, sources and methods to match the brief. Named outlets are optional leads. Seek local and original-language evidence where relevant, including material that could overturn the starting premise. Treat lengths and counts as guidance. Keep real consensus, uncertainty and qualitative findings visible. Model context cannot substitute for missing evidence. Mariana may recommend waiting or conclude that a general framework is unwarranted.
+Choose lanes, sources and methods to match the brief. Default lanes specify no outlets. Leave familiar studies out of new briefs unless explicitly requested or central to the question. Seek independent datasets and check for corrections or newer comparable editions within the cutoff. Preserve historical baselines. Ask for checkable expertise or direct access, original evidence, methods and limitations. Use unsupported commentary only as a lead. Keep first-hand reports scoped to the case and seek independent evidence before generalising. Source notes reach synthesis even without collation. These are prompt instructions, not automated verification. Seek local and original-language evidence where relevant, including material that could overturn the starting premise. Treat lengths and counts as guidance. Keep real consensus, uncertainty and qualitative findings visible. Model context cannot substitute for missing evidence. Mariana may recommend waiting or conclude that a general framework is unwarranted.
 
 Collation checks repeated hosts and passages, shared underlying evidence, missing perspectives, unsupported claims and sensitivity to dominant sources. A shared host can contain independent studies. The writer receives the original evidence before the provisional audit and checks it independently.
 
@@ -217,7 +217,7 @@ Lanes:
 - `academic`: papers, benchmarks, empirical results
 - `vc`: investment theses, analyst reports, market sizing
 - `blogs`: independent analysis across platforms, newsletters and personal blogs; also validates claims from a referenced post
-- `tech`: practitioner & methodology sources (DORA, ThoughtWorks Radar, Martin Fowler, InfoQ, IEEE Software, ACM Queue, HBR/MIT Sloan, CNCF) for engineering practice and IT leadership
+- `tech`: practitioner & methodology sources for engineering practice and IT leadership
 
 Model defaults:
 

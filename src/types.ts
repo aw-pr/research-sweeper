@@ -91,7 +91,6 @@ export interface LaneResult {
 
 export interface LaneDefinition {
   label: string;
-  outlets: string[];
   searchFocus: string;
   systemPrompt: string;
 }

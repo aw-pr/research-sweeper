@@ -11,12 +11,11 @@ describe("LANE_CONFIG", () => {
     }
   });
 
-  it("each lane has label, outlets[], searchFocus, systemPrompt fields", () => {
+  it("each lane has label, searchFocus, systemPrompt fields", () => {
     for (const lane of REQUIRED_LANES) {
       const def = LANE_CONFIG[lane];
       expect(typeof def.label).toBe("string");
-      expect(Array.isArray(def.outlets)).toBe(true);
-      expect(def.outlets.every((o) => typeof o === "string")).toBe(true);
+      expect(def).not.toHaveProperty("outlets");
       expect(typeof def.searchFocus).toBe("string");
       expect(typeof def.systemPrompt).toBe("string");
       expect(def.label.length).toBeGreaterThan(0);

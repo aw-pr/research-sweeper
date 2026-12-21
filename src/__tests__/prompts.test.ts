@@ -114,19 +114,45 @@ describe("evidence-led time framing", () => {
 });
 
 describe("evidence-led framing", () => {
-  it("keeps outlet lists optional across the specialist lanes", () => {
+  it("sets evidence standards without seeding outlets in any lane", () => {
     for (const name of Object.keys(LANE_CONFIG) as SweepConfig["lanes"]) {
       const prompt = [SHARED_LANE_SCAFFOLDING, LANE_CONFIG[name].systemPrompt, buildLanePrompt(name, config("deep"))].join("\n");
       expect(prompt).toContain("original-language");
-      expect(prompt).toContain("optional, unordered");
+      expect(prompt).not.toMatch(/POSSIBLE LEADS|DORA|Substack|arXiv|Bloomberg|DeepMind|Gartner/i);
+      expect(prompt).toContain("checkable basis");
+      expect(prompt).toContain("newer edition, correction or superseding study");
+      expect(prompt).toContain("independent datasets and research programmes");
+      expect(prompt).toContain("plausible confounders");
+      expect(prompt).toContain("qualitative work");
       expect(prompt).toContain("overturn");
       expect(prompt).not.toMatch(/OUTLETS TO PRIORITISE|Substack is the primary|Primary outlet:|TARGET SOURCES|also include formal evaluation/i);
     }
   });
 
+  it("checks commentary on its merits and preserves explicit review targets", () => {
+    const blogs = LANE_CONFIG.blogs.systemPrompt;
+    expect(blogs).toContain("verifiable artefacts");
+    expect(blogs).toContain("unsupported opinion as a search lead only");
+    expect(blogs).toContain("uncorroborated experience as one account");
+    const brief = { ...config("deep"), topic: "Evaluate the DORA report" };
+    expect(buildLanePrompt("blogs", brief)).toContain(brief.topic);
+  });
+
+  it("passes limitations to the writer without requiring collation", () => {
+    const significance = "One maintainer observed fewer failures without a comparison group.";
+    const prompt = buildSynthesisPrompt(config("standard"), [{
+      lane: "blogs", label: "Blogs", narrative: "Case study", rawText: "",
+      tokensIn: 0, tokensOut: 0, model: "test", sources: [{ title: "Field notes", significance }],
+    }], "sources");
+    expect(prompt).toContain(significance);
+    expect(prompt).toContain("A search hit or title alone cannot support a finding");
+  });
+
   it.each(["shallow", "standard", "deep", "mariana"] as const)("does not prescribe a conclusion for %s", depth => {
     const prompt = buildSynthesisPrompt({ ...config(depth), writing: { stage: "final", audit: "Audit marker" } }, [], "sources");
+    expect(prompt).toContain("latest comparable original available by the cutoff");
     expect(prompt).toContain("Report consensus when warranted");
+    expect(prompt).toContain("Require independent support before generalising");
     expect(prompt).toContain("qualitative and quantitative");
     expect(prompt).not.toMatch(/punchline|little playful|overhyped|underreported|weak signal|senior technology|\d–\d+ (?:items|thematic|substantive)|where sources alone are thin/i);
     const evidence = depth === "mariana" ? "Retained source register" : "## Available sources";

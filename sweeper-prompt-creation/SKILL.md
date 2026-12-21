@@ -27,7 +27,7 @@ For Mariana, identify the decision, credible alternatives including inaction, an
 
 ## Evidence-led framing
 
-Choose lanes, sources and methods to match the brief. Named outlets are optional leads. Seek local and original-language evidence where relevant, including material that could overturn the starting premise. Treat lengths and counts as guidance. Keep real consensus, uncertainty and qualitative findings visible. Model context cannot substitute for missing evidence. Mariana may recommend waiting or conclude that a general framework is unwarranted.
+Choose lanes, sources and methods to match the brief. Default lanes specify no outlets. Leave familiar studies out of new briefs unless explicitly requested or central to the question. Seek independent datasets and check for corrections or newer comparable editions within the cutoff. Preserve historical baselines. Ask for checkable expertise or direct access, original evidence, methods and limitations. Use unsupported commentary only as a lead. Keep first-hand reports scoped to the case and seek independent evidence before generalising. Source notes reach synthesis even without collation. These are prompt instructions, not automated verification. Seek local and original-language evidence where relevant, including material that could overturn the starting premise. Treat lengths and counts as guidance. Keep real consensus, uncertainty and qualitative findings visible. Model context cannot substitute for missing evidence. Mariana may recommend waiting or conclude that a general framework is unwarranted.
 
 Collation checks repeated hosts and passages, shared underlying evidence, missing perspectives, unsupported claims and sensitivity to dominant sources. A shared host can contain independent studies. The writer receives the original evidence before the provisional audit and checks it independently.
 
@@ -121,8 +121,8 @@ Add `--wait` to auto-resume when the batch finishes. Default provider is `claude
 **Topic string:**
 - One sentence, must include an explicit date range with both start and end as calendar month + year (e.g. "June 2025–April 2026"). Never use bare "present"; models anchor on literal dates
 - Name 2–4 specific dimensions (not just the topic area)
-- Include names only when they define scope or disambiguate the question. For open discovery, leave the field open. Label examples as non-exhaustive and actively seek alternatives.
-- Unless a study is the subject, assign a known result to one appropriate lane in the lane directive. Have it trace the primary evidence and limitations. Let the other lanes search independently for replications, contrary evidence or omissions.
+- Include names only when they define scope or disambiguate the question. For open discovery, leave the field open. Describe the evidence needed instead of listing preferred publications, platforms or authors. Preserve any source the user explicitly wants examined.
+- When the user requests a particular result be checked, assign it to the relevant lane. Have it trace the primary evidence and limitations. Let the other lanes search independently for replications, contrary evidence or omissions.
 - No URLs
 - No em dashes. The topic string is stored verbatim in output frontmatter and rendered as the published subtitle; use colons, commas, or parentheses instead. Also avoid opening the topic with the brief title verbatim, so the subtitle does not just repeat the title
 
@@ -146,7 +146,7 @@ Add `--wait` to auto-resume when the batch finishes. Default provider is `claude
 - `academic`: papers, benchmarks, empirical findings
 - `vc`: investment narratives, analyst views
 - `blogs`: independent analysis across platforms, newsletters and personal blogs; use for thesis-style commentary or to validate a referenced post
-- `tech`: authoritative practitioner and methodology sources (DORA, ThoughtWorks Radar, Martin Fowler, InfoQ, IEEE Software, ACM Queue, HBR/MIT Sloan, CNCF), use for engineering practice, architecture, IT leadership topics
+- `tech`: authoritative practitioner and methodology sources, use for engineering practice, architecture, IT leadership topics
 
 **Depth:**
 - `shallow`: narrow topic, quick orientation, low cost

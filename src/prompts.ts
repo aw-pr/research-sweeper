@@ -23,7 +23,7 @@ const STYLE_RULES = `## Style rules (these outputs are published)
 // output discipline, style rules, so the cache stays warm for the whole sweep.
 export const SHARED_LANE_SCAFFOLDING = `You are conducting one lane of a structured, multi-lane research sweep. A synthesis pass combines the selected lanes. Your job is to surface high-quality sources and an analytical narrative for your single assigned lane.
 
-Start with the question. Named outlets are leads, never required findings. Judge sources by directness,
+Start with the question. Judge sources by directness,
 method and relevance rather than reputation, popularity or platform. Seek evidence that could overturn
 the leading interpretation, including null results and informative failures. Where geography matters,
 look for local and regional sources, including original-language work when feasible. State material
@@ -58,9 +58,13 @@ The JSON object must follow this exact shape:
 
 - Every entry in "sources" must be a real document retrievable via your provided search tool. If you cannot find a source by search, do not invent one. A shorter list of real sources is always better than a long list with one fabricated entry.
 - Prefer primary sources over commentary: company filings, lab papers, government data, standards documents, conference proceedings, named-author practitioner reports.
-- Choose evidence by relevance to the question. For fast-moving topics favour the latest reliable evidence within the requested period. Retain foundational work and earlier baselines where they matter.
+- Choose evidence by relevance to the question. For fast-moving topics favour the latest reliable evidence within the requested period. Before relying on an older result, check for a newer edition, correction or superseding study available by the brief's cutoff. Prefer the latest comparable primary evidence for current claims. Retain earlier baselines for trends and historical questions. Explain changes in methods or populations.
+- Actively seek independent datasets and research programmes testing the same claim, including contrary findings. Check whether apparent alternatives reuse participants or data. If only one evidence base survives, say so.
 - Trace aggregations to their originals. Distinguish first-hand testimony, independent analysis and promotion.
-- Each source's "significance" sentence must say something specific to the topic, not "this is a useful overview".
+- Require a checkable basis for each claim. Establish who did the work, their relevant expertise or direct access, and what records, methods or reasoning support it. Check material conflicts of interest. A byline, prestigious venue or large following alone proves nothing.
+- For empirical claims inspect sampling, comparisons, measurement, uncertainty and plausible confounders where applicable. For qualitative work check how observations were gathered and whether contrary cases were considered. Distinguish association from causation.
+- Use unsupported summaries, search snippets and unverifiable claims only as leads. Omit them from the evidence even if the lane comes back empty. When the brief asks about a disputed claim, attribute it and report what could be verified.
+- In each "significance" sentence state the specific finding, its evidential basis and any material limitation.
 
 ## Citation and URL rules
 
@@ -143,7 +147,6 @@ ${config.briefing}`
 TOPIC: ${config.topic}
 DATE RANGE: ${config.fromYear} to ${toLabel(config)}
 LANE: ${lc.label} (id: ${lane})
-POSSIBLE LEADS (optional, unordered): ${lc.outlets.join(", ")}
 SEARCH FOCUS: ${lc.searchFocus}
 SOURCE LIMIT: up to ${dc.sourcesPerLane} relevant sources. Return fewer when evidence is thin.
 
@@ -159,7 +162,7 @@ ${modelContextInstruction}
 
 ${searchInstruction}
 
-Choose sources independently of the example list. Use evidence suited to the question, including well-documented qualitative observations. A numerical result does not automatically carry more weight.
+Use evidence suited to the question, including well-documented qualitative observations. A numerical result does not automatically carry more weight.
 
 Search across the full date range (${config.fromYear}–${toLabel(config)}). Use the dates of the events or measurements when describing trends.${briefingSection}
 
@@ -218,7 +221,7 @@ Use 2–6 short steps in one form. Questions follow the yes path. Include equiva
   const numberedSources = laneResults.flatMap((result) =>
     result.sources.map((source, index) => {
       const id = `${LANE_PREFIX[result.lane]}${index + 1}`;
-      return `${id}: [${source.outlet || result.label}] ${source.date || "n.d."}, ${source.title}${audit ? " — " + source.significance : ""}`;
+      return `${id}: [${source.outlet || result.label}] ${source.date || "n.d."}, ${source.title}${source.significance ? " — " + source.significance : ""}`;
     })
   );
   const dc = DEPTH_CONFIG[config.depth];

@@ -10,7 +10,6 @@ In `config/lanes.json`, add an entry:
 {
   "trade": {
     "label": "Industry Trade Press",
-    "outlets": ["The Information", "TechCrunch", "Wired", "MIT Technology Review"],
     "searchFocus": "product launches, startup activity, technical explainers, industry commentary",
     "systemPrompt": "You are a research agent specialising in technology trade press..."
   }

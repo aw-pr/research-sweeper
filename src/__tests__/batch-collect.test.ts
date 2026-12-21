@@ -5,7 +5,6 @@ import type { Lane, LaneDefinition, LaneResult } from "../types";
 
 const definition: LaneDefinition = {
   label: "Frontier",
-  outlets: ["Example"],
   searchFocus: "test",
   systemPrompt: "test",
 };
