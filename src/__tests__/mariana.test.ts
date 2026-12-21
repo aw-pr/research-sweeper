@@ -24,8 +24,8 @@ describe("Mariana deep", () => {
     const provider = new ClaudeProvider();
     const c = { ...config };
     configureMariana(c);
-    expect(provider.getModels(c, "batch")).toEqual({ lane: "claude-sonnet-5-5", synthesis: "claude-fable-5-2" });
-    expect(c.collationModel).toBe("claude-opus-5-5");
+    expect(provider.getModels(c, "batch")).toEqual({ lane: "claude-sonnet-5-6", synthesis: "claude-fable-5-2" });
+    expect(c.collationModel).toBe("claude-opus-5-6");
     expect(buildLaneRequestParams(c, "academic")).toMatchObject({ max_tokens: 40000 });
     const first: SweepConfig = { ...c, writing: { stage: "collation" }, synthesisModel: c.collationModel };
     const final: SweepConfig = { ...c, writing: { stage: "final", audit } };
@@ -138,10 +138,10 @@ describe("Mariana deep", () => {
       }));
       const files = computeFileNames(c.topic);
       const result = await runSynthesisOptimised(provider, c, lanes, files.sourcesName, true);
-      expect(calls.mock.calls.map(([cfg]) => cfg.synthesisModel)).toEqual(["claude-opus-5-5", "claude-fable-5-2"]);
+      expect(calls.mock.calls.map(([cfg]) => cfg.synthesisModel)).toEqual(["claude-opus-5-6", "claude-fable-5-2"]);
       const out = writeOutput(c, result.markdown, lanes, files, c.synthesisModel, result);
       const text = readFileSync(out.summaryPath, "utf8");
-      for (const value of [timeline, "[the trial](https://example.org/trial)", '<details class="report-evidence">', "model_collation: claude-opus-5-5", "model_synthesis: claude-fable-5-2"]) expect(text).toContain(value);
+      for (const value of [timeline, "[the trial](https://example.org/trial)", '<details class="report-evidence">', "model_collation: claude-opus-5-6", "model_synthesis: claude-fable-5-2"]) expect(text).toContain(value);
       const token = /data-research-diagram="([^"]+)"/.exec(text)?.[1];
       expect(diagramFromToken(token ?? "").alt).toEqual("Design → Test → Design");
       expect(text).not.toContain("Origin: a1");

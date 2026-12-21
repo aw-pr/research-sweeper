@@ -56,7 +56,7 @@ export const DEPTH_CONFIG = loadDepthConfig();
 export const LANE_PREFIX: Record<Lane, string> = { financial: "f", frontier: "t", academic: "a", vc: "v", blogs: "b", tech: "p" };
 
 export const MARIANA_MODELS = {
-  lane: "claude-sonnet-5-5",
-  collation: "claude-opus-5-5",
+  lane: "claude-sonnet-5-6",
+  collation: "claude-opus-5-6",
   synthesis: "claude-fable-5-2",
 } as const;

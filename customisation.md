@@ -34,7 +34,7 @@ The example shows two fields only; each depth must also define `laneMaxTokens`, 
 
 Three per-depth values live in code, not in `config/depths.json`, and a new or renamed depth needs an entry in each: the lane narrative length (`narrativeInstruction`) and the `model_context` budget (`modelContextInstruction`), both in `buildLanePrompt` in `src/prompts.ts`, and the thin-narrative warning floor (`THIN_NARRATIVE_FLOOR_CHARS` in `src/stop-reason.ts`).
 
-`searchRounds` is passed into the lane prompt as the search budget ("run up to N targeted searches"). Claude API lanes are instructed to search and receive `web_search_20250305` plus the schema-submission tool. By default shallow and standard lanes (Haiku 4.5) run under `tool_choice: any`, which forces some tool use but does not independently guarantee a web search; deep lanes (Sonnet 5.5) and any model outside the allowlist in `src/claude-capabilities.ts` reject forced tool choice, so they run `tool_choice: auto` plus an instruction to call the tool. Add `--no-search` to disable the search tools entirely.
+`searchRounds` is passed into the lane prompt as the search budget ("run up to N targeted searches"). Claude API lanes are instructed to search and receive `web_search_20250305` plus the schema-submission tool. By default shallow and standard lanes (Haiku 4.5) run under `tool_choice: any`, which forces some tool use but does not independently guarantee a web search; deep lanes (Sonnet 5.6) and any model outside the allowlist in `src/claude-capabilities.ts` reject forced tool choice, so they run `tool_choice: auto` plus an instruction to call the tool. Add `--no-search` to disable the search tools entirely.
 
 ## Modifying synthesis style
 
@@ -61,7 +61,7 @@ to: 2026
 lanes: [financial, frontier, academic, vc]
 depth: standard
 model_lane: claude-haiku-4-5-20251001
-model_synthesis: claude-opus-5-5
+model_synthesis: claude-opus-5-6
 tags: [research-sweep, claude, ai-agent-orchestration]
 ---
 ```

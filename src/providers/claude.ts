@@ -36,10 +36,10 @@ import { BatchLaneFailure, BatchStatus, Lane, LaneResult, ProviderAdapter, Provi
 // import) still applies. A model bump is then a registry edit, not a code
 // change; the constants only matter when no registry is configured.
 const FALLBACK_LANE_MODEL_HAIKU = "claude-haiku-4-5-20251001";
-const FALLBACK_LANE_MODEL_SONNET = "claude-sonnet-5-5";
+const FALLBACK_LANE_MODEL_SONNET = "claude-sonnet-5-6";
 // Synthesis is a single reasoning-dominated call per sweep, so it runs a tier
 // above the lanes. The high-volume lanes are unaffected by its override.
-const FALLBACK_SYNTHESIS_MODEL = "claude-opus-5-5";
+const FALLBACK_SYNTHESIS_MODEL = "claude-opus-5-6";
 
 export function haikuLaneModel(): string {
   return envModel("LANE_MODEL_HAIKU") ?? registryModel("claude", "haiku") ?? FALLBACK_LANE_MODEL_HAIKU;

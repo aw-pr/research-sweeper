@@ -59,10 +59,10 @@ describe("buildLaneBatchRequests", () => {
     }
   });
 
-  it("does not force tool use on the default deep-lane model, claude-sonnet-5-5", () => {
+  it("does not force tool use on the default deep-lane model, claude-sonnet-5-6", () => {
     const config = { ...makeConfig(["financial"]), depth: "deep" as const };
     const [request] = buildLaneBatchRequests(config, config.lanes);
-    expect(request.params.model).toBe("claude-sonnet-5-5");
+    expect(request.params.model).toBe("claude-sonnet-5-6");
     expect(request.params.tool_choice).toEqual({ type: "auto" });
     const content = (request.params.messages as Array<{ content: string }>)[0].content;
     expect(content).toContain("MUST call the submit_lane_findings");
