@@ -41,10 +41,10 @@
     "sweep:secure:gemini": "./run-secure-sweep.sh --provider gemini"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.283",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.358",
     "@anthropic-ai/sdk": "^0.128.0",
     "@google/genai": "^2.5.0",
-    "@openai/codex-sdk": "^0.157.1",
+    "@openai/codex-sdk": "^0.180.0",
     "jsonrepair": "^3.15.0",
     "openai": "^6.3.0"
   },
