@@ -100,7 +100,7 @@ All files listed here must be created or modified. Paths are relative to repo ro
 
 - red: npm test -- subscription-sdk-floor
 - green: npm run typecheck
-- green: npm test -- --exclude src/__tests__/subscription-sdk-floor.test.ts
+- green: npm test -- --exclude src/__tests__/subscription-sdk-floor.test.ts --exclude src/__tests__/cloud-sweep.test.ts
 - green: npm ls @anthropic-ai/claude-agent-sdk @openai/codex-sdk @openai/codex
 
 ## Acceptance criteria
@@ -117,7 +117,10 @@ the foreground, and reads the candidate with `git diff HEAD` and
    `@anthropic-ai/claude-agent-sdk` at 0.3.358 and both `@openai/codex-sdk`
    and `@openai/codex` at 0.180.0, which shows that Checks 2 and 3 ran against
    the upgraded packages. On the base all three exit 0, with Check 4 listing
-   0.3.283 and 0.157.1.
+   0.3.283 and 0.157.1. Check 3 leaves out `src/__tests__/cloud-sweep.test.ts`:
+   its dry-run case needs the clone to have an `origin` remote, so it exits 1
+   in a copy that has none and 0 in the checkout. It tests the bash launcher
+   and loads neither SDK.
 3. `git diff --name-only HEAD` and the status listing name `package.json` and
    `package-lock.json` and nothing else. In `package.json` the only changed
    lines are the two dependency ranges in Deliverable 1.
@@ -148,9 +151,12 @@ Missing evidence for a criterion prevents PASS.
 Preparation receipt (ordinary card): base red, positive control, negative
 controls and the full suite on the upgraded scratch clone (379 passed in 41
 files, typecheck clean) were run by the orchestrator on 2026-12-25. Strict
-lint and `autometta card-test` results: PENDING. Cold read, claims closure
-and regression rehearsal beyond the full suite were not run, as the tier
-permits.
+lint passed. `autometta card-test` on 90516f9 passed every row on the host
+and in the Codex sandbox except Check 3, which failed in both replay copies
+on `cloud-sweep.test.ts` for want of an `origin` remote; Check 3 now leaves
+that file out, and the replay of this final card is kept with the card-test
+receipts under `state/`. Cold read, claims closure and regression rehearsal
+beyond the full suite were not run, as the tier permits.
 
 ## Out of scope
 
