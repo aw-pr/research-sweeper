@@ -183,6 +183,20 @@ Files written to `$RESEARCH_SWEEPER_OUTPUT_DIR/<folder>/` (defaults to `output/<
 - `lanes/lanes-<slug>.json`
 - `_research-sweeper-stub.md`
 
+## Illustrated summaries
+
+Run `npm run media:apply -- <output-folder> [--check]` after a sweep. The command reads `media/media.json` in the folder and rewrites its single `summary-*.md`. All other files in the folder are left alone.
+
+Curators supply the manifest separately from the sweep and are responsible for each item's accuracy and licence. The command checks only the manifest's shape.
+
+The hero and `top` items go between the title and `## Overview`. Other items go under their matching headings and are spread through each section. Placement keeps paragraphs with their `Sources:` lines and keeps lists, tables and diagrams whole. Unmatched items go under `## In pictures`.
+
+Item blocks sit between `<!-- media:begin ID -->` and `<!-- media:end ID -->`. The gallery has its own begin and end markers. A second run replaces the marked blocks, and stripping them restores the original summary byte for byte.
+
+Use `--check` to preview placements without writing. An invalid manifest exits with status 1 and leaves the summary alone.
+
+Media stays at its remote address. Run the command again after `--re-synthesise`, which rewrites the summary without the blocks.
+
 ## Architecture
 
 Core files:

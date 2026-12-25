@@ -38,7 +38,8 @@
     "sweep:secure:openai": "./run-secure-sweep.sh --provider openai",
     "sweep:gemini": "npx ts-node research-sweep.ts --provider gemini",
     "sweep:gemini:deep": "npx ts-node research-sweep.ts --provider gemini --depth deep",
-    "sweep:secure:gemini": "./run-secure-sweep.sh --provider gemini"
+    "sweep:secure:gemini": "./run-secure-sweep.sh --provider gemini",
+    "media:apply": "npx ts-node apply-media.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.358",

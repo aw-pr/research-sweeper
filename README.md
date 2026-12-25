@@ -48,6 +48,11 @@ Add `--collate` when many sources quote the same study or figures conflict. This
 
 The audit groups dependent sources, identifies possible repeated wording and preserves counterevidence. A shared passage is a lead, never proof of dependence. The final writer checks the audit against the original lanes. Review `collation-<slug>.md` alongside the final summary. The lane cache retains the option. Each pending pass saves a hidden checkpoint in the output directory so resuming an interrupted poll with unchanged inputs reuses its batch ID. Incomplete passes stop before publication. Keep checkpoints private and inspect them before removing one to pay for a fresh attempt.
 
+## Illustrated summaries
+
+Run `npm run media:apply -- <output-folder> [--check]` to place illustrations and videos from `media/media.json` in the folder's summary.
+Use `--check` to preview placement without writing. See [AGENTS.md](AGENTS.md#illustrated-summaries) for the rules.
+
 ## Architecture
 
 ```mermaid
