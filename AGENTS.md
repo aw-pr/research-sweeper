@@ -37,11 +37,10 @@ npm run auth:check:secure
 - 1Password is optional. Without it, `run-secure-*.sh` detect that `op-fetch` or `op-refs.local.sh` is absent and exec the child directly; the in-process fill-only `.env`/`.env.local` loader (`src/env.ts`) supplies provider keys. See `.env.example`.
 - `run-secure-command.sh` sources `op-refs.sh` and calls an `op-fetch` resolver on `PATH`. `op-fetch` resolves only the named refs, then execs the child with a sanitized env (small allowlist + the resolved keys, nothing else).
 - `op-refs.sh` (committed) holds placeholder refs and sources a gitignored `op-refs.local.sh` (copy `op-refs.local.sh.example`) with the real vault/item refs. No private `op://` strings appear in the tracked tree.
-- `op-fetch` sources `OP_SERVICE_ACCOUNT_TOKEN` from `$OP_SERVICE_ACCOUNT_ENV` (defaults to the standard op service-account env file, chmod 600) per call so it runs headlessly, with no 1Password biometric or TCC prompts. Works in tmux, headless sessions, and under MCP parents.
 
 ### Codex auth route (OpenAI sync)
 
-OpenAI sync runs can use Codex CLI auth (the standard Codex `auth.json`, created by `codex login`):
+OpenAI sync runs can use Codex CLI auth (created by `codex login`):
 
 ```bash
 npx ts-node research-sweep.ts --sync --provider openai --openai-auth codex --brief-file "prompts/<brief>.md" --from 2022 --lanes financial,frontier,academic,vc,blogs,tech --depth standard --folder "..."

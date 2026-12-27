@@ -22,10 +22,8 @@ resolved at the moment a child process starts; the repo holds only `op://`
 and sources a gitignored `op-refs.local.sh` containing your real vault/item
 refs. The secure wrappers (`run-secure-command.sh`, `run-secure-sweep.sh`, and
 the scripts that delegate to them) pass the named refs to an `op-fetch`
-resolver on `PATH`, which sources `OP_SERVICE_ACCOUNT_TOKEN` (from
-`$OP_SERVICE_ACCOUNT_ENV`, defaulting to the standard op service-account env
-file), resolves only the named refs, and `exec`s the child with a sanitised env
-(small allowlist plus the resolved keys). If `op-fetch` or `op-refs.local.sh`
+resolver on `PATH`, which resolves only the named refs and `exec`s the child
+with a sanitised env (small allowlist plus the resolved keys). If `op-fetch` or `op-refs.local.sh`
 is absent, the wrappers fall back to running directly with the `.env` keys.
 
 Four auth routes are supported regardless of credential source: (1) **API key**
@@ -49,8 +47,8 @@ repo content.
 ## What must never be committed
 
 Never commit resolved API keys, OAuth tokens, `.env` / `.env.local`,
-`op-refs.local.sh`, the Codex CLI auth file, the 1Password service-account
-token, `.claude/settings.local.json`, or any file with raw `sk-…` / `sk-ant-…`
+`op-refs.local.sh`, any CLI auth file, any secret-manager token,
+`.claude/settings.local.json`, or any file with raw `sk-…` / `sk-ant-…`
 style credentials. `.gitignore` excludes `.env*` (except `.env.example`),
 `*.local`, `op-refs.local.sh`, `.claude/settings.local.json`, `logs/`,
 `results/` (bar three curated samples), `output/`, `prompts/` (bar the tracked
@@ -68,7 +66,7 @@ API-key billing. Second, key-in-git: the tracked tree holds no secret material
 (only `op://` placeholders and a gitignored real-refs file). Third,
 key-in-`ps aux`: secrets are passed by environment variable, never as CLI
 arguments, so they do not appear in the process list. Out of scope: a
-compromised local machine, a compromised 1Password service account, secrets a
+compromised local machine, a compromised secret-manager account, secrets a
 user places in `.env` on a shared host, or supply-chain compromise of upstream
 npm packages.
 
