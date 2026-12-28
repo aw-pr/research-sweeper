@@ -5,7 +5,7 @@ import { tmpdir } from "os";
 import { buildLaneRequestParams, buildSynthesisRequestParams, ClaudeProvider } from "../providers/claude";
 import { runSynthesisOptimised } from "../cli/synthesis";
 import { buildSynthesisPrompt } from "../prompts";
-import { diagramFromToken, researchDiagram } from "../research-diagram";
+import { diagramFigure, diagramFromToken, researchDiagram } from "../research-diagram";
 import { computeFileNames, writeOutput } from "../output";
 import { auditTimeline, checkMarianaLanes, configureMariana, diagramDot, finishMariana, preserveTimeline, renderSweepDiagram } from "../mariana";
 import type { LaneResult, SweepConfig } from "../types";
@@ -184,5 +184,22 @@ describe("diagrams in ordinary sweeps", () => {
   it("leaves a summary without a diagram byte for byte", () => {
     const plain = draft("```mermaid\ntimeline\n    2024 : First\n```") + "\n\n\nSpaced.\n";
     expect(renderSweepDiagram(plain)).toEqual(plain);
+  });
+});
+
+describe("diagram display size", () => {
+  const svg = (width: number, height: number) => `<svg width="${width}pt" height="${height}pt" viewBox="0 0 ${width} ${height}"><g/></svg>`;
+  const diagram = researchDiagram('{"steps":["Design","Test"]}');
+
+  it("sizes the preview and the linked image from the graph's own width at one scale", () => {
+    expect(diagramFigure(diagram, svg(401, 526))).toContain("max-width:22.75rem;");
+    expect(diagramFigure(diagram, svg(239, 463))).toContain("max-width:13.5625rem;");
+    expect(diagramFigure(diagram, svg(401, 526), "/research-diagrams/x.svg")).toContain('alt="Design → Test" width="364" height="477"></a>');
+    expect(diagramFigure(diagram, svg(239, 463), "/research-diagrams/x.svg")).toContain('width="217" height="420"');
+  });
+
+  it("keeps the figure when the size cannot be read", () => {
+    expect(diagramFigure(diagram, "<svg><g/></svg>", "/research-diagrams/x.svg")).toContain('<img src="/research-diagrams/x.svg" alt="Design → Test"></a>');
+    expect(diagramFigure(diagram, "")).toContain(">Design → Test<figcaption>");
   });
 });

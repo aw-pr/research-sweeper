@@ -87,10 +87,19 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// One scale for every diagram, so 16 pt labels sit near body-text size whatever the graph's width.
+const cssPixelsPerPoint = 0.68 * 4 / 3;
+
+function displaySize(svg: string): [number, number] | undefined {
+  const size = /^<svg [^>]*?\bwidth="([\d.]+)pt" height="([\d.]+)pt"/.exec(svg);
+  return size ? [Math.round(Number(size[1]) * cssPixelsPerPoint), Math.round(Number(size[2]) * cssPixelsPerPoint)] : undefined;
+}
+
 export function diagramFigure(diagram: ReturnType<typeof researchDiagram>, svg: string, src?: string): string {
   const alt = escapeHtml(diagram.alt);
+  const size = displaySize(svg);
   const image = src
-    ? `<a href="${src}"><img src="${src}" alt="${alt}"></a>`
-    : svg ? svg.replace("<svg ", `<svg role="img" aria-label="${alt}" style="display:block;width:100%;max-width:20rem;height:auto;margin:auto" `) : alt;
+    ? `<a href="${src}"><img src="${src}" alt="${alt}"${size ? ` width="${size[0]}" height="${size[1]}"` : ""}></a>`
+    : svg ? svg.replace("<svg ", `<svg role="img" aria-label="${alt}" style="display:block;width:100%;max-width:${size ? size[0] / 16 : 20}rem;height:auto;margin:auto" `) : alt;
   return `<figure class="delegation-figure" data-research-diagram="${diagram.token}">${image}<figcaption>${diagram.caption}</figcaption></figure>`;
 }
