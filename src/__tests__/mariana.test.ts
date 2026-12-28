@@ -7,7 +7,7 @@ import { runSynthesisOptimised } from "../cli/synthesis";
 import { buildSynthesisPrompt } from "../prompts";
 import { diagramFromToken, researchDiagram } from "../research-diagram";
 import { computeFileNames, writeOutput } from "../output";
-import { auditTimeline, checkMarianaLanes, configureMariana, diagramDot, finishMariana, preserveTimeline } from "../mariana";
+import { auditTimeline, checkMarianaLanes, configureMariana, diagramDot, finishMariana, preserveTimeline, renderSweepDiagram } from "../mariana";
 import type { LaneResult, SweepConfig } from "../types";
 
 const config: SweepConfig = { provider: "claude", claudeAuth: "api_key", topic: "Delivery", fromYear: 2023, toYear: 2026,
@@ -147,5 +147,42 @@ describe("Mariana deep", () => {
       expect(text).not.toContain("Origin: a1");
       expect(readFileSync(path.join(outputDir, "collation-delivery.md"), "utf8")).toEqual(audit);
     } finally { rmSync(outputDir, { recursive: true, force: true }); }
+  });
+});
+
+describe("diagrams in ordinary sweeps", () => {
+  const block = (json: string) => "```diagram\n" + json + "\n```";
+  const draft = (...blocks: string[]) => ["## Key Findings", "Design, then test.", ...blocks, "## Open Questions", "None."].join("\n\n");
+
+  it("asks standard and deep writers for an optional diagram and leaves shallow alone", () => {
+    const base = { ...config, collate: false, writing: undefined };
+    for (const depth of ["standard", "deep"] as const) {
+      expect(buildSynthesisPrompt({ ...base, depth }, lanes, "sources-x")).toContain('language "diagram"');
+    }
+    expect(buildSynthesisPrompt({ ...base, depth: "shallow" }, lanes, "sources-x")).not.toContain('language "diagram"');
+  });
+
+  it("renders one versioned figure in place and keeps the surrounding prose", () => {
+    const result = renderSweepDiagram(draft(block('{"steps":["Design","Test"],"cycle":true}')));
+    expect(result).not.toContain("```diagram");
+    expect(diagramFromToken(/data-research-diagram="([^"]+)"/.exec(result)?.[1] ?? "").alt).toEqual("Design → Test → Design");
+    expect(result.indexOf("Design, then test.")).toBeLessThan(result.indexOf("<figure"));
+    expect(result.indexOf("<figure")).toBeLessThan(result.indexOf("## Open Questions"));
+  });
+
+  it("drops an invalid or second diagram with a warning instead of failing the sweep", () => {
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(renderSweepDiagram(draft(block('{"steps":["<img>","ok"]}')))).toEqual(draft());
+      const two = renderSweepDiagram(draft(block('{"steps":["Design","Test"]}'), block('{"steps":["Build","Ship"]}')));
+      expect(two.match(/<figure/g)).toHaveLength(1);
+      expect(two).not.toContain("```diagram");
+      expect(warning).toHaveBeenCalledTimes(2);
+    } finally { warning.mockRestore(); }
+  });
+
+  it("leaves a summary without a diagram byte for byte", () => {
+    const plain = draft("```mermaid\ntimeline\n    2024 : First\n```") + "\n\n\nSpaced.\n";
+    expect(renderSweepDiagram(plain)).toEqual(plain);
   });
 });

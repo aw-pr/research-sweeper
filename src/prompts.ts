@@ -169,6 +169,11 @@ Search across the full date range (${config.fromYear}–${toLabel(config)}). Use
 Return ONLY the JSON object as defined in the system instructions. Use "${lane}" as the "lane" value and "${lc.label}" as the "label" value.`;
 }
 
+const DIAGRAM_FORMS = `include a single fenced diagram block with language "diagram" and strict JSON using one of these forms:
+{"steps":["Define outcome","Build","Verify","Observe"],"cycle":true}
+{"steps":[{"question":"Owner named?","no":"Hold"},{"question":"Checks passed?","no":"Review"}],"yes":"Proceed"}
+Use 2–6 short steps in one form. Questions follow the yes path. Include equivalent prose. Use a table if these forms do not fit.`;
+
 function marianaTimelineGuide(): string {
   const section = /## Timeline([\s\S]*?)## Key Findings/.exec(DEPTH_CONFIG.deep.synthGuide);
   if (!section) throw new Error("Missing timeline guidance for Mariana collation");
@@ -199,10 +204,7 @@ When supporting detail would interrupt the argument, wrap it in these delimiters
 Details and source links here.
 :::
 Do not emit raw HTML, SVG or Mermaid. The audit timeline is inserted automatically.
-Only when it helps a decision, include a single fenced diagram block with language "diagram" and strict JSON using one of these forms:
-{"steps":["Define outcome","Build","Verify","Observe"],"cycle":true}
-{"steps":[{"question":"Owner named?","no":"Hold"},{"question":"Checks passed?","no":"Review"}],"yes":"Proceed"}
-Use 2–6 short steps in one form. Questions follow the yes path. Include equivalent prose. Use a table if these forms do not fit.`,
+Only when it helps a decision, ${DIAGRAM_FORMS}`,
       "Original narratives:", JSON.stringify(laneResults.map(({ lane, narrative }) => ({ lane, narrative }))),
       "Retained source register:", JSON.stringify(sourceRegister(laneResults)),
       "Provisional evidence audit:", audit,
@@ -280,7 +282,7 @@ Additional synthesis rules:
 - Lead with the substance of the finding. Skip generic scene-setting about the passage of time.
 - End where the argument is complete. An unresolved question, a well-supported finding or a reason to defer action can stand on its own.
 Keep the prescribed timeline when applicable. Use prose or a small comparison table where that communicates the evidence more clearly than another chart.
-
+${config.depth === "shallow" ? "" : "Only when the evidence describes a bounded process or a sequence of yes/no decisions, " + DIAGRAM_FORMS + " Place it in the section it explains. Do not emit raw HTML or SVG, and keep Mermaid for the timeline.\n"}
 ## Your task
 
 ${dc.synthGuide}`;

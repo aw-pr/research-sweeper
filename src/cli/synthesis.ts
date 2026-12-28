@@ -2,7 +2,7 @@
 // --re-synthesise flows.
 
 import { createHash } from "crypto";
-import { configureMariana, auditTimeline, checkMarianaLanes, finishMariana } from "../mariana";
+import { configureMariana, auditTimeline, checkMarianaLanes, finishMariana, renderSweepDiagram } from "../mariana";
 import { buildSynthesisPrompt } from "../prompts";
 import * as fs from "fs";
 import * as path from "path";
@@ -76,7 +76,10 @@ export async function runSynthesisOptimised(
 ): Promise<Report> {
   configureMariana(config);
   if (config.depth === "mariana") checkMarianaLanes(config, lanes);
-  if (!config.collate) return runPass(provider, config, lanes, sourcesName, sync);
+  if (!config.collate) {
+    const pass = await runPass(provider, config, lanes, sourcesName, sync);
+    return { ...pass, markdown: renderSweepDiagram(pass.markdown) };
+  }
   fs.mkdirSync(config.outputDir, { recursive: true });
   const checkpoints: string[] = [];
   const auditConfig: SweepConfig = {
@@ -99,6 +102,8 @@ export async function runSynthesisOptimised(
     } catch (error) {
       throw new Error(`${(error as Error).message}. Review the saved draft in ${checkpoints[1]} before retrying.`);
     }
+  } else {
+    markdown = renderSweepDiagram(markdown);
   }
   return { ...result, markdown, audit, collation: { model, ...usage }, checkpoints };
 }

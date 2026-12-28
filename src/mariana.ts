@@ -62,6 +62,24 @@ export function renderDiagram(json: string): string {
   }
 }
 
+const diagramBlocks = /^```diagram\s*\n([\s\S]*?)^```[ \t]*$/gm;
+
+// Ordinary sweeps publish without a review gate, so a bad block is dropped and the prose stands.
+export function renderSweepDiagram(markdown: string): string {
+  let rendered = 0;
+  return markdown.replace(diagramBlocks, (_, json: string) => {
+    try {
+      if (rendered) throw new Error("Expected a single diagram");
+      const figure = renderDiagram(json);
+      rendered++;
+      return figure;
+    } catch (error) {
+      console.warn("Dropped a diagram from the summary. The prose is unchanged.", (error as Error).message);
+      return "\0";
+    }
+  }).replace(/\n*\0\n*/g, "\n\n");
+}
+
 export function finishMariana(draft: string, audit: string, lanes: LaneResult[]): string {
   const sources = new Map(sourceRegister(lanes).map(s => [s.id, s.url]));
   const urls = new Set(sources.values());
@@ -92,7 +110,7 @@ export function finishMariana(draft: string, audit: string, lanes: LaneResult[])
     return '<div class="report-comparison">\n\n' + table + "\n\n</div>";
   });
   let diagrams = 0;
-  body = body.replace(/^```diagram\s*\n([\s\S]*?)^```[ \t]*$/gm, (_, json: string) => {
+  body = body.replace(diagramBlocks, (_, json: string) => {
     if (++diagrams > 1) throw new Error("Expected a single Mariana diagram");
     return "\n" + renderDiagram(json) + "\n";
   });
