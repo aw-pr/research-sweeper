@@ -1,97 +1,39 @@
-# Research synthesis
+# Research Sweeper
 
-**Multi-lane agentic research harness that runs parallel Claude, OpenAI, and Gemini agents and synthesises Obsidian-ready markdown.**
+**One brief in, a sourced research paper out.** Six research agents search the web in parallel, each from a different angle. A writer then turns what they found into one paper, with every source listed and dated. It runs on Claude, OpenAI or Gemini, through an API key or a subscription you already pay for.
 
-![Node](https://img.shields.io/badge/node-20%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) [![CI](https://github.com/aw-pr/research-sweeper/actions/workflows/ci.yml/badge.svg)](https://github.com/aw-pr/research-sweeper/actions/workflows/ci.yml) ![Status](https://img.shields.io/badge/status-usable-brightgreen)
+![Node](https://img.shields.io/badge/node-20%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) [![CI](https://github.com/aw-pr/research-sweeper/actions/workflows/ci.yml/badge.svg)](https://github.com/aw-pr/research-sweeper/actions/workflows/ci.yml)
 
-## What it does
+[Why use it](#why-use-it) · [Quick start](#quick-start) · [What you get](#what-you-get) · [How it works](#how-it-works) · [How it compares](#how-it-compares) · [Documentation](#documentation)
 
-- Runs up to 6 parallel research lanes (`financial`, `frontier`, `academic`, `vc`, `blogs`, `tech`) as independent Claude, OpenAI, or Gemini agent calls. Claude API lanes are instructed to use web search and receive `web_search_20250305` plus a schema-submission tool under `tool_choice: any`; that forces some tool use, but does not independently guarantee a web-search invocation. Models that reject forced `tool_choice` (Sonnet 5.6, the deep-lane default, plus Opus 5.6, Fable 5.1, and any id not on the allowlist in `src/claude-capabilities.ts`) get `tool_choice: auto` plus a prompt instruction to call the tool instead. OpenAI API-key lanes force `web_search` via `tool_choice`; Gemini lanes use Google Search grounding (model-decided, not forced). Lane output is schema-enforced wherever the route can carry a schema (OpenAI api-key strict JSON schema, Codex SDK turn `outputSchema`, Claude api-key submission tool with `strict: true`); a tolerant parser covers the Claude OAuth and Gemini routes. Sources are URL-normalised and deduplicated globally across lanes while filling depth caps. Only retained sources reserve URLs. `model_context` is empty for shallow sweeps and optional up to about 80/120 words for standard/deep. Each run records per-lane `parseModes` in `runs/stats.json`.
-- Synthesises lane outputs into a single Obsidian-ready summary plus a deduplicated sources file. Sweeps go through the Anthropic, OpenAI, and Gemini Batch APIs by default for cost reduction; `--sync` runs them immediately instead.
+![A research sweep titled Blaming the weather: how extreme-event attribution works. Below the title, a timeline from 2003 to 2026 plots the sources as dots in six rows, one for each research lane, with key milestones marked by year along the top. The 2004 milestone is selected, lines join it to four sources dated 2004, 2016 and 2026, and those four sources are listed underneath.](docs/images/example-sweep.png)
 
-## Mariana deep
+*A real sweep, run on a ChatGPT subscription on 25 December 2026: 63 sources across six lanes in under seven minutes. Here the 2004 milestone is selected and the sources behind it are listed below the chart. [Read the paper](https://anthonywest.co.uk/research/extreme-event-attribution), or see [the files the tool wrote and the brief that produced them](examples/extreme-event-attribution/). The page and its interactive timeline are drawn by the author's website from the sweep's milestones and dated sources; the tool itself writes Markdown.*
 
-Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument and an assessment of possible actions. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
+## Why use it
 
-The defaults are Sonnet 5.6 research (40k output tokens per lane), Opus 5.6 evidence collation (64k) and Fable 5.2 final synthesis (96k). Both writing stages use high effort. These are ceilings including reasoning. The target is 8,000–12,000 words including tables, limited by evidence. Explicit model flags override the defaults. Batch mode waits on three sequential jobs with `--wait`. Without it, resume the original lane batch to run both writing stages.
+A chat assistant gives you one model's answer from whichever pages it happened to open. Research Sweeper gives you a paper you can check.
 
-```bash
-./batch-search.sh --provider claude --claude-auth api-key \
-  --brief-file "prompts/decision.md" --from 2023 --to 2026 \
-  --depth mariana --folder decision-paper --wait
-```
+- **Six angles on one question.** Separate agents cover the financial press, primary agencies and labs, academic papers, analysts, independent writers and practitioners. No single kind of source sets the story.
+- **Every source on the record.** Each paragraph cites entries in a register of sources. The register is deduplicated across the six agents and dated.
+- **An audit of the evidence.** Add `--collate` and a second model groups the sources that rest on the same study, keeps the dissent, and lists the figures that failed checking.
+- **Any vendor, same brief.** Run a brief on Claude, OpenAI or Gemini and compare the papers.
+- **Low cost.** Batch runs cost about half the usual token price. In the maintainer's recorded runs, a one-lane shallow sweep cost about $0.06 and a six-lane deep batch $1 to $2 plus web-search fees. Claude and ChatGPT subscriptions work too.
+- **Plain Markdown.** The paper, the sources and each agent's report are files you keep. They open in Obsidian, with a timeline of dated milestones near the top, and can feed a site like the one above.
 
-Mariana requires sourced, non-stub, untruncated lanes. The final writer gets the audit, original lane narratives and retained source register. The audit timeline is preserved exactly once. If fewer than three milestones can be dated, the audit must give a `NO_TIMELINE` reason. Check any omission before publication. Keep the executive thesis, decision criteria and limits visible. Use short inline source links, expandable evidence and decision tables. A link matching the register does not prove the claim. Check pivotal claims against the originals.
+The audit and the sourcing rules are instructions to the models, not automated proof. A source in the register shows where a claim came from. Check the claims your decision rests on against the originals.
 
-Graphviz `dot` on PATH is optional. A bounded process or decision diagram carries a versioned specification in the summary and renders as a square navy inline SVG. Missing Graphviz leaves the specification and a text alternative intact with a warning. Invalid or duplicate diagrams fail validation. Standard and deep sweeps may also include one such diagram where the evidence describes a bounded process or a run of yes/no decisions. There an invalid or extra diagram is dropped with a warning and the summary is still written. The shared renderer lives in `src/research-diagram.ts`. Run `npm test -- src/__tests__/mariana.test.ts` after changing the format and refresh any vendored copies in downstream consumers. Mermaid is reserved for the interactive chronology. Before publishing, verify both diagram and chronology, open evidence panels and sample milestone-to-source links on desktop and mobile. Keep the audit and checkpoints private. Only the final paper is a `summary-*.md`.
+## Quick start
 
-### Comparing writing methods
-
-Compare on the same cached evidence. Start with a completed ordinary Claude API sweep, copy just its `lanes` directory into a new sibling folder under the configured output root and run the following on that copy. Re-synthesis rewrites the selected folder. Using the same depth and writer isolates the effect of adding an audit. To test the long-form method separately, use a second copy and replace `--collate` with `--depth mariana`. Neither option searches again unless lanes are explicitly rerun.
-
-```bash
-./run-secure-sweep.sh --provider claude --claude-auth api-key \
-  --re-synthesise decision-audit-copy --collate
-```
-
-Check whether a widely quoted study is counted once, genuine replications and dissent survive, and the recommendation follows from the evidence. Compare elapsed time and estimated cost. The extra call can itself anchor a writer, so do not judge quality by length or citation count.
-
-## Evidence-led framing
-
-Choose lanes, sources and methods to match the brief. Default lanes specify no outlets. Leave familiar studies out of new briefs unless explicitly requested or central to the question. Seek independent datasets and check for corrections or newer comparable editions within the cutoff. Preserve historical baselines. Ask for checkable expertise or direct access, original evidence, methods and limitations. Use unsupported commentary only as a lead. Keep first-hand reports scoped to the case and seek independent evidence before generalising. Source notes reach synthesis even without collation. These are prompt instructions, not automated verification. Seek local and original-language evidence where relevant, including material that could overturn the starting premise. Treat lengths and counts as guidance. Keep real consensus, uncertainty and qualitative findings visible. Model context cannot substitute for missing evidence. Mariana may recommend waiting or conclude that a general framework is unwarranted.
-
-Collation checks repeated hosts and passages, shared underlying evidence, missing perspectives, unsupported claims and sensitivity to dominant sources. A shared host can contain independent studies. The writer receives the original evidence before the provisional audit and checks it independently.
-
-## Optional evidence collation
-
-Add `--collate` when many sources quote the same study or figures conflict. This adds one model pass on the same provider and auth route, including on `--re-synthesise`. It uses the synthesis model unless `--collation-model <id>` selects another (and enables collation). Normal depths retain their usual length and use one writing pass by default. For batch runs select the option at submission. A second writing batch adds cost and latency.
-
-The audit groups dependent sources, identifies possible repeated wording and preserves counterevidence. A shared passage is a lead, never proof of dependence. The final writer checks the audit against the original lanes. Review `collation-<slug>.md` alongside the final summary. The lane cache retains the option. Each pending pass saves a hidden checkpoint in the output directory so resuming an interrupted poll with unchanged inputs reuses its batch ID. Incomplete passes stop before publication. Keep checkpoints private and inspect them before removing one to pay for a fresh attempt.
-
-## Illustrated summaries
-
-Run `npm run media:apply -- <output-folder> [--check]` to place illustrations and videos from `media/media.json` in the folder's summary.
-Use `--check` to preview placement without writing. See [AGENTS.md](AGENTS.md#illustrated-summaries) for the rules.
-
-## Architecture
-
-![How research-sweeper works: an orchestrator turns one research brief into up to six parallel lanes, financial, frontier, academic, vc, blogs and tech, each an independent Claude, OpenAI or Gemini agent call. An optional collation pass audits the sources. A synthesis agent writes Obsidian Markdown: a summary, a sources file and the lanes.](docs/images/architecture.svg)
-
-## Built-in deep research vs this harness
-
-| Surface | Best fit |
-|---|---|
-| [Claude.ai Research](https://support.claude.com/en/articles/11088861-use-research-on-claude) | Interactive, one-off research product in Claude. |
-| [Claude Managed Agents (beta)](https://platform.claude.com/docs/en/managed-agents/overview) and [Messages API web tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) | Programmatic building blocks for long-running Claude work with web search, fetch and code execution. |
-| [ChatGPT Deep Research / Responses API tooling](https://developers.openai.com/api/docs/guides/deep-research) | Autonomous planning and research across web, files, MCP and code. |
-
-Built-ins can replace ad-hoc one-off research and reduce custom orchestration. They do not replace this repository where named lanes, vendor-neutral Claude/OpenAI/Gemini comparison and routing, Obsidian artefacts, a source ledger, batch/recovery, and cost and parse telemetry are requirements. Its core Node CLI and artifact format are OS-portable; the optional secure `.sh` helpers require a POSIX shell. This is a controlled multi-lane harness, not a wrapper around either vendor's native Deep Research or Research product.
-
-> **Checked 2026-07-28:** OpenAI's deep-research guide still names `o3-deep-research` and `o4-mini-deep-research`, while the [official deprecations page](https://developers.openai.com/api/docs/deprecations) says those slugs shut down on 2026-07-23 and recommends GPT-5.6 Sol. Check current model availability before implementing against the guide.
-
-## Prerequisites
-
-- Node.js 20.19 or newer (CI runs on Node 24) and git.
-- One provider API key. Anthropic alone is enough for a first sweep.
-- macOS, Linux or WSL for the `.sh` wrappers. The Node CLI itself has no shell dependency.
-- About 700 MB of disk for `node_modules`: the Codex and Claude Agent SDKs ship platform binaries, used only by the subscription routes.
-
-Run `npx ts-node research-sweep.ts --help` for every flag.
-
-## Quick start (no 1Password)
+You need Node.js 20.19 or newer, git and one provider API key. Anthropic alone is enough.
 
 ```bash
 git clone https://github.com/aw-pr/research-sweeper.git
 cd research-sweeper
-cp .env.example .env
-# edit .env: set ANTHROPIC_API_KEY (and OPENAI_API_KEY for the OpenAI provider,
-#            GEMINI_API_KEY for the Gemini provider;
-#            GOOGLE_ACCESS_TOKEN is only needed for the gemini-oauth route, GCP-billed)
-
+cp .env.example .env        # set ANTHROPIC_API_KEY
 npm install
 npm run auth:check          # live check per route; unconfigured routes print MISS
 
-# First sweep: one cheap, immediate run (two lanes, 5 sources each).
 npm run sweep -- --sync \
   --topic "State of agentic coding tools" \
   --from 2025 \
@@ -100,12 +42,9 @@ npm run sweep -- --sync \
   --folder "first-sweep"
 ```
 
-That writes `output/first-sweep/summary-*.md` in a minute or two. For scale, in the
-maintainer's recorded runs a one-lane shallow sweep on the Claude API cost about
-$0.06, and a six-lane deep batch sweep costs roughly $1 to $2 plus web-search
-fees. `npx ts-node research-sweep.ts --stats` lists what your own runs cost.
+That writes `output/first-sweep/summary-*.md` in a minute or two.
 
-A full sweep from a brief:
+For a full paper, write a brief and drop `--sync`. The sweep then goes through the provider's Batch API at about half the token cost:
 
 ```bash
 npm run sweep -- \
@@ -113,234 +52,82 @@ npm run sweep -- \
   --from 2023 \
   --lanes financial,frontier,academic,vc,blogs \
   --depth standard \
-  --folder "token-cost-of-ownership"
+  --folder "token-cost-of-ownership" \
+  --wait
 ```
 
-With no mode flag the sweep is submitted through the provider's Batch API (about
-half the token cost) and the CLI prints the `--resume <batchId>` command that
-collects it later. Add `--wait` to poll and collect in one go, or `--sync` to run
-the lanes immediately. The Claude OAuth, Codex and Gemini OAuth routes are
-sync-only.
+A brief is a short Markdown file: a topic, some sub-questions and optional directions for the researchers and the writer. The [brief guide](docs/BRIEFS.md) shows three ways to write one, including a skill that interviews you and writes it. The [example brief](examples/extreme-event-attribution/brief.md) produced the paper above.
 
-`.env` is loaded fill-only and never overrides a real environment variable, so the
-secure wrappers (`./batch-search.sh`, etc.) also work without 1Password: they
-detect that `op-fetch` is unavailable and fall back to the `.env` keys.
+## What you get
 
-Generated output defaults to `output/<folder>/` inside the checkout, which is
-gitignored, so a fresh clone runs without writing anywhere else. Set
-`RESEARCH_SWEEPER_OUTPUT_DIR` (env or `.env`) to write into a notes vault or any
-other directory.
+Each sweep writes one folder:
 
-The single synthesis call defaults to `claude-opus-5-6` (a reasoning-dominated
-call where the extra capability earns its cost once per sweep); the six lanes
-stay on haiku/sonnet. Override the synthesis model without a code change via
-`SYNTHESIS_MODEL` (env or `.env`), e.g. `SYNTHESIS_MODEL=claude-fable-5`, or the
-`--synthesis-model` flag. Fable 5 is access-gated: it returns `not_found_error`
-unless your Console admin has accepted 30-day data retention (misuse detection
-only, not training).
-
-To take model bumps without a code change, point `MODEL_REGISTRY` at a shared
-`models.json` (tiers `claude.opus` for synthesis, `claude.sonnet` /
-`claude.haiku` for lanes, plus a `pricing` map). Each Claude model resolves
-`--synthesis-model` / `SYNTHESIS_MODEL` / `LANE_MODEL_SONNET` /
-`LANE_MODEL_HAIKU` first, then the registry, then the built-in default. A model
-with no known price is recorded as unknown cost with a warning, never as $0.
-
-> **Tip:** the run signature is long. Describe what you want in plain English to
-> any capable LLM and ask it to emit the full `--flag` invocation (topic, lanes,
-> depth, folder). Quicker and less error-prone than hand-writing the command.
-
-### Writing a research brief
-
-Briefs are plain markdown files in `prompts/`. `--brief-file prompts/<name>.md`
-reads four sections and ignores everything else:
-
-| Section | Reaches |
+| File | What it holds |
 |---|---|
-| `## Topic string` | lanes and synthesis |
-| `## Sub-questions` | lanes and synthesis |
-| `## Lane directive` (optional) | the six lane agents only |
-| `## Synthesis directive` (optional) | the synthesis pass only |
+| `summary-<slug>.md` | The paper: overview, timeline, findings, evidence, tensions and open questions |
+| `sources-<slug>.md` | Every retained source, with an ID, a date and a note on why it matters, grouped by lane |
+| `lanes/lane-<name>-<slug>.md` | Each research agent's own report |
+| `collation-<slug>.md` | The evidence audit, when you ask for one |
 
-The two directive sections are free-form: role, audience, register, output
-contract, whatever the brief needs. They let the lanes work at one altitude
-(retrieve the engineering detail) while the report lands at another (answer the
-strategic question from that detail). The lane directive rides in the cached
-system prefix, so it costs one cache write per sweep however many lanes run.
+Choose how far to go with `--depth`:
 
-Anything under any other `##` heading is reported at submit time and reaches no
-model, so a role block in the wrong place fails loudly rather than silently.
-
-There are three ways to write a brief, easiest first:
-
-**1. The `sweeper-prompt-creation` skill (recommended).** If you drive this repo
-from Claude Code or another agent that reads skills, invoke the `sweeper-prompt-creation` skill
-shipped in this repo at [`sweeper-prompt-creation/SKILL.md`](sweeper-prompt-creation/SKILL.md).
-Describe your research goal in plain English; it
-interviews you for the gaps (time window, lanes, depth), writes a well-formed
-`prompts/<slug>.md`, and offers to launch the sweep. This path needs the least effort:
-a good brief shapes the evidence the lanes collect.
-
-**2. Any capable LLM.** No skill? Paste `prompts/sweep-template.md` into any
-model, describe the goal, and save the returned brief into `prompts/`.
-
-**3. By hand.**
-
-```bash
-cp prompts/sweep-template.md prompts/my-topic.md
-# edit: fill in the topic string and 2–4 themes of sub-questions
-```
-
-The template documents the expected structure (topic string with a date range,
-themed sub-question blocks, and the optional directive sections). Three real
-briefs ship alongside it in `prompts/` as worked examples. The directory is
-gitignored, so your own briefs stay out of version control unless you add them
-with `git add -f`.
-
-## Quick start (with 1Password, optional)
-
-This route needs an `op-fetch` resolver on `PATH`. It is not shipped with this
-repo: bring your own that resolves the named `op://` refs and execs the child
-with a sanitised env (the contract is in [`docs/SECURITY.md`](docs/SECURITY.md)).
-Without it the wrappers fall back to `.env`.
-
-```bash
-cp op-refs.local.sh.example op-refs.local.sh   # set your real op:// vault refs
-npm run auth:check:secure                       # resolves refs via op-fetch
-
-./batch-search.sh \
-  --brief-file "prompts/token-cost-of-ownership.md" \
-  --from 2023 \
-  --lanes financial,frontier,academic,vc,blogs \
-  --depth standard \
-  --folder "token-cost-of-ownership"
-```
-
-Use `./list-batches.sh` to inspect pending jobs and `./resume-batch.sh <n>` to collect results.
-
-If a completed batch comes back with some lanes errored/expired/canceled, resubmit just those
-lanes (Claude only: the Batches API best practice is to resend exactly the failed `custom_id`s,
-which is free since those requests were never billed):
-
-```bash
-./run-secure-sweep.sh --resubmit-failed <batchId>
-# prints the failed lanes, submits a follow-up batch, and saves a new job manifest
-./run-secure-sweep.sh --resume <newBatchId>
-```
-
-The resubmission writes to its own `<folder>-resubmit-<id>` output folder rather than merging
-into the original run automatically: combine the two by hand (see the guidance printed by
-`--resume` on a resubmitted job) or fold the resubmitted lane files into the original folder's
-`lanes/` directory and re-run `--re-synthesise <original-folder>`.
-
-To redo one lane of a finished run in place (a stub or thin lane), skip the scratch folder:
-
-```bash
-./run-secure-sweep.sh --provider claude --claude-auth api-key --re-synthesise <folder> --rerun-lanes tech
-```
-
-## Running in a Claude Code cloud session
-
-A cloud session has no 1Password and no vault. `./cloud-sweep.sh --brief-file prompts/x.md --folder <slug> ...` runs a sync sweep on the Claude subscription route (the session needs `SWEEP_CLAUDE_OAUTH_TOKEN`, which the script maps onto `CLAUDE_CODE_OAUTH_TOKEN` because the cloud runtime filters that name, plus `SWEEP_REMOTE_URL` for the https GitHub URL when the clone has no remote), then commits the result on branch `sweeps/<slug>` and pushes it, since the sandbox disappears with the session. `prompts/` is gitignored, so a brief that is not one of the tracked examples has to travel on that branch: run `./cloud-sweep.sh --stage prompts/x.md --folder <slug>` locally first, which commits the brief on `sweeps/<slug>` and pushes it, then start the cloud session on that branch. Locally, `./cloud-sweep.sh --collect <slug>` fetches that branch and copies the folder into `RESEARCH_SWEEPER_OUTPUT_DIR`. Cloud runs are sync only, so they forgo the batch discount.
-
-## Auth routes
-
-| Route | When to use | Credential source |
+| Depth | Sources per lane | Use it for |
 |---|---|---|
-| API key (batch) | Long sweeps, async, cost-tracked | `.env`, or 1Password via `op-fetch` |
-| Claude OAuth | Sync sweeps on Max/Pro quota | `CLAUDE_CODE_OAUTH_TOKEN` (`.env` or 1Password) |
-| Codex auth | OpenAI sync runs, no API billing | Codex CLI auth file (`codex login`) |
-| Gemini API key | Gemini sweeps, sync or batch | `GEMINI_API_KEY` (`.env`, or 1Password via `op-fetch`) |
-| Gemini OAuth | Gemini sync runs, GCP-billed | `GOOGLE_ACCESS_TOKEN` (caller env; not a consumer-subscription route) |
+| `shallow` | 5 | A quick look |
+| `standard` | 10 | A working paper |
+| `deep` | 25 | A survey of the evidence |
+| `mariana` | 25 | A decision paper of 8,000 to 12,000 words, with an audit and a separate writing stage (Claude API key only) |
 
-1Password is optional. When configured, all `op://` references live in your
-gitignored `op-refs.local.sh`; the resolver fetches only the named refs and
-execs the child with a sanitised env. Without it, keys come from `.env`
-(fill-only). Batch mode requires API-key auth for all providers.
+To add pictures and video afterwards, run `npm run media:apply -- <output-folder> [--check]`, which places the items listed in the folder's `media/media.json`. Details are in [Depths, evidence and collation](docs/DEPTHS.md) and [Output files](docs/OUTPUT.md).
 
-For spend-optimised re-synthesis, collect a finished API-key batch and run only
-the synthesis step through a sync-only auth route:
+## How it works
 
-```bash
-./run-secure-sweep.sh --provider openai --re-synthesise <folder> --from-batch <batchId> --openai-auth codex
-./run-secure-sweep.sh --provider claude --re-synthesise <folder> --from-batch <batchId> --claude-auth claude-oauth
-./run-secure-sweep.sh --provider gemini --re-synthesise <folder> --from-batch <batchId> --gemini-auth gemini-oauth
-```
+![How research-sweeper works: an orchestrator turns one research brief into up to six parallel lanes, financial, frontier, academic, vc, blogs and tech, each an independent Claude, OpenAI or Gemini agent call. An optional collation pass audits the sources. A synthesis agent writes Obsidian Markdown: a summary, a sources file and the lanes.](docs/images/architecture.svg)
 
-The wrapper supplies the API key needed to collect the batch results, then the
-provider switches the synthesis call to the explicit Codex, Claude OAuth, or Gemini OAuth route. Gemini OAuth remains GCP-billed.
+Each lane is an independent agent call with web search and a fixed output schema. The lanes run on a cheaper model and the single writing call on a stronger one. A lane that is cut short or comes back nearly empty is marked and named in the paper, so a thin result is not passed off as a full one. Every run records its models, route, token use and estimated cost.
 
-### Cost estimates
+## How it compares
 
-Claude API-key estimates include web-search fees ($10 per 1,000 searches, not
-discounted in batch). OpenAI estimates use list rates with one Batch discount, observed web-search fees,
-and reported cache read/write telemetry. Reasoning is already included in output
-tokens and is not billed twice; missing provider usage is called out in the run record.
-Estimates are recorded per run in `runs/stats.json`.
-
-### Gemini provider: known limitations
-
-- **Free-tier rate limits.** Google AI Studio free tier enforces ~5 RPM (`gemini-2.5-flash`) / ~10 RPM (`gemini-2.5-flash-lite`). Multi-lane parallel sweeps will hit this. A GCP trial billing account does not grant paid-tier rate limits. `gemini-2.5-pro` requires paid tier.
-- **Batch API requires billing.** Free-tier keys return `400 FAILED_PRECONDITION` or `429 RESOURCE_EXHAUSTED` on batch create. Enable prepaid billing in Google AI Studio or use a billing-attached GCP project.
-- **Grounding vs JSON mode.** Google Search grounding and native JSON structured output are mutually exclusive. The provider uses the tolerant `parseLaneResponse()` parser instead of `responseMimeType` mode; some responses fall back to plain-text extraction.
-- **Empty / dropped lanes.** Upstream content-safety or grounding blocks can produce 0-source, 0-token lanes with `finishReason` other than `STOP`, and a batch item can error or fail to return. Both cases are now surfaced, not swallowed: the provider emits an explicit empty-lane placeholder and logs `Warning: no batch result for this lane …` rather than silently shrinking the lane set. Synthesis proceeds with the lanes that did return content and the lane count stays stable. If you see this warning, check the per-lane logs for a block reason or rerun that lane; a missing lane is expected behaviour, not a crash. The `--min-lanes` pre-flight still aborts if too few lanes returned real content.
-- **Batch collection.** Collect Gemini/Claude/OpenAI batches via `./run-secure-sweep.sh --resume <id> --provider <p>` rather than the all-keys helper to avoid tripping the Claude both-keys auth guard.
-
-### Claude provider: transient-error retries
-
-Sync lane and synthesis calls retry 429/500/502/503/529 with backoff (2s/6s/18s, up to 3 retries) before degrading a lane; 429s honour the response's `retry-after` header. The SDK's own internal retry is disabled so the two layers don't multiply attempts.
-
-## Output files
-
-Each sweep writes to `<output-folder>/`:
-
-| File | Purpose |
+| Surface | Best fit |
 |---|---|
-| `_research-sweeper-stub.md` | Placeholder written before lanes start, so the folder exists while a batch is pending. It is left in place afterwards |
-| `summary-<slug>.md` | Synthesised cross-lane narrative with section headings; deep and standard sweeps also include a Mermaid `timeline` of dated milestones (granularity scaled to span; omitted on shallow sweeps or when fewer than three events are datable) |
-| `collation-<slug>.md` | Evidence audit for Mariana and opt-in collated sweeps |
-| `sources-<slug>.md` | Deduplicated, dated source list across all lanes |
-| `lanes/lane-<name>-<slug>.md` | Per-lane markdown with narrative and citations |
-| `lanes/lanes-<slug>.json` | Structured lane payload for re-synthesis |
+| [Claude.ai Research](https://support.claude.com/en/articles/11088861-use-research-on-claude) | Interactive, one-off research in Claude |
+| [Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) and [web tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) | Building blocks for your own long-running research agent |
+| [ChatGPT Deep Research](https://developers.openai.com/api/docs/guides/deep-research) | Autonomous research across web, files and code |
+| Research Sweeper | Repeatable briefs, named lanes, a source register, one format across three vendors, batch pricing and cost records |
 
-Existing `summary-*`, `sources-*`, and lane files are not overwritten unless `--overwrite` is passed. Re-synthesis is allowed to rewrite generated outputs.
+The built-in products are the better choice for a one-off question. Use Research Sweeper when you want to rerun the same brief, compare vendors, keep the evidence trail, or control what a run costs. It is a command-line tool with no web interface.
 
-Generated Markdown sanitises absolute brief paths; lane JSON sanitises both brief and
-output paths. Re-synthesis always writes to the requested folder, never a cached output
-path.
+## Documentation
 
-A lane that hits its provider's output-token cap (Claude `max_tokens`, OpenAI `incomplete_details`, Gemini `MAX_TOKENS`) has its narrative prefixed with `[TRUNCATED at max_tokens — findings incomplete]`. If any upstream lane is marked truncated, the final summary deterministically receives a separate warning naming the affected lanes. This is distinct from a synthesis that itself truncates, which carries a `> [!warning] Synthesis truncated at max_tokens — increase depth tier or reduce lane volume.` callout. These are generated markers, not model prose: treat them as a signal to rerun with a lower lane volume or higher depth tier. A Claude synthesis refusal is a hard failure, so an empty response cannot overwrite a report or be recorded as a successful run.
+| You want to | Start here |
+|---|---|
+| Write a good brief | [Writing a research brief](docs/BRIEFS.md), [example brief](examples/extreme-event-attribution/brief.md) |
+| Choose a depth or add the audit | [Depths, evidence and collation](docs/DEPTHS.md) |
+| Run on a subscription, in batch or in the cloud | [Running sweeps](docs/RUNNING.md) |
+| Recover a failed or thin lane | [Running sweeps](docs/RUNNING.md#recovering-failed-or-thin-lanes) |
+| Read the files a sweep writes | [Output files](docs/OUTPUT.md) |
+| Add a lane or change the prompts | [Customisation](customisation.md) |
+| Review how keys are handled | [Security](docs/SECURITY.md) |
+| See what changed | [Changelog](CHANGELOG.md) |
 
-Batch synthesis failures stop with the batch id and terminal status rather than polling indefinitely.
-
-## Security
-
-No credentials are committed to the repository: `.gitignore` excludes `.env*` (except `.env.example`), `op-refs.local.sh`, and `.claude/settings.local.json`. When 1Password is configured, keys are resolved at runtime via the `op-fetch` wrapper and never touch disk; otherwise they are read from a local, gitignored `.env`. See [`docs/SECURITY.md`](docs/SECURITY.md) for the full architecture, threat model, and rotation steps.
+`npx ts-node research-sweep.ts --help` lists every flag. Two agent skills ship with the repo: [`SKILL.md`](SKILL.md) runs and collects sweeps, and [`sweeper-prompt-creation`](sweeper-prompt-creation/SKILL.md) drafts briefs.
 
 ## Development
 
 ```bash
-npm run typecheck    # type-check without emit
-npm run test         # vitest unit tests
-npm run build        # compile check only; the CLI runs through ts-node, not dist/
-./scripts/smoke-test.sh  # typecheck + test + build
+npm run typecheck
+npm run test
+./scripts/smoke-test.sh     # typecheck, tests and a compile check
 ```
 
-`customisation.md` covers adding a lane, tuning depth tiers and changing the prompts.
+The CLI runs through ts-node and has no shell dependency. The optional `.sh` wrappers need macOS, Linux or WSL. `node_modules` takes about 700 MB because the Codex and Claude Agent SDKs ship platform binaries.
 
-Some tracked files are maintainer tooling and are not needed to build, test or run
-sweeps: `scripts/git-hooks/`, `scripts/install-guards.sh`, `scripts/publish-sync.sh`
-and `docs/PUBLISH-WORKFLOW.md` manage a private-to-public mirror, and `stage-cards/`,
-`templates/` and `state/` belong to [Autometta](https://github.com/aw-pr/autometta-public),
-the agent orchestration harness used to develop the tool. The stage cards are
-real ones from this repo, so they double as a worked example of it.
+Some tracked files are maintainer tooling and are not needed to run sweeps. `scripts/git-hooks/`, `scripts/publish-sync.sh` and `docs/PUBLISH-WORKFLOW.md` manage a private-to-public mirror. `stage-cards/`, `templates/` and `state/` belong to [Autometta](https://github.com/aw-pr/autometta-public), the harness used to build this tool.
 
-## Version history
+## Security
 
-| Version | Date | Summary |
-|---|---|---|
-| v1.4.0 | 2026-11-25 | Lane recovery and a cloud route. `--rerun-lanes` re-runs named lanes in place on re-synthesis; stub lanes are detected at collection, marked, and retried once before synthesis; a complete but thin lane prints a warning. `cloud-sweep.sh` runs a sync sweep in a Claude Code cloud session and carries the result out on a branch. Model defaults moved to `claude-sonnet-5-5` deep lanes, `claude-opus-5-5` synthesis and `gpt-6-astra` OpenAI synthesis, with Claude ids resolvable through an optional registry and forced `tool_choice` used only where the model accepts it. The Codex route runs on the Codex SDK. Cost estimates price Claude web-search fees and record an unpriced model as unknown instead of $0. Output defaults to a repo-local folder, tracking parameters are stripped from stored URLs, and lane narrative length is set per depth. Also: `--help`, an auth check that passes when one route works, and a Node 20.19 floor. Removed: the unused LLM-judge `npm run eval` step. |
-| v1.3.0 | 2026-08-04 | Brief directives: `## Lane directive` and `## Synthesis directive` are read from `--brief-file` and routed to the lane agents and the synthesis pass respectively, so a brief can set role, audience, and output contract instead of only a topic and sub-questions. The lane directive rides in the cached lane system prefix (one cache write per sweep) and sits after the schema rules so it cannot displace them. Works across all three providers in both sync and batch. Also: Node 24 CI runtimes, GPT-5.6 terra/luna price-cut cost estimates, lane turn headroom beyond `searchRounds`, and an absolute-symlink-target commit guard. |
-| v1.2.0 | 2026-07-28 | Non-breaking cost, quality, privacy and reliability improvements: accurate OpenAI batch/cache telemetry, bounded and deduplicated synthesis context, safe generated path references, batch failure diagnostics, refusal handling, and a documented comparison with Claude and OpenAI native research. |
-| v1.1.0 | 2026-07-19 | Strict lane JSON schema across the API-key routes (shared `LANE_RESPONSE_SCHEMA`), `jsonrepair`-based tolerant parser with per-lane `parseMode` stats, OpenAI migration to GPT-5.6 models, forced `web_search` on OpenAI lanes, `--resubmit-failed` batch recovery, and the publish-PR workflow. |
-| v1.0.0 | 2026-05-18 | Initial multi-lane research harness: `claude`/`openai`/`gemini` providers, sync and batch modes, API-key and OAuth/subscription auth routes, and Obsidian-ready synthesised output. |
+No credentials are committed. Keys come from a local, gitignored `.env`, or from 1Password at run time if you configure it. See [Security](docs/SECURITY.md).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
