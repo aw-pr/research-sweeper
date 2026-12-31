@@ -177,7 +177,11 @@ describe("diagrams in ordinary sweeps", () => {
       const two = renderSweepDiagram(draft(block('{"steps":["Design","Test"]}'), block('{"steps":["Build","Ship"]}')));
       expect(two.match(/<figure/g)).toHaveLength(1);
       expect(two).not.toContain("```diagram");
-      expect(warning).toHaveBeenCalledTimes(2);
+      // Without Graphviz the kept diagram also warns that its preview is unavailable.
+      expect(warning.mock.calls.filter(([message]) => String(message).startsWith("Dropped a diagram"))).toEqual([
+        [expect.any(String), "Diagram labels must be short plain text"],
+        [expect.any(String), "Expected a single diagram"],
+      ]);
     } finally { warning.mockRestore(); }
   });
 
