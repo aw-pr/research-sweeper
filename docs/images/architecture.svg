@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 520" width="1280" height="520" role="img" aria-label="How research-sweeper works: an orchestrator turns one research brief into up to six parallel lanes, financial, frontier, academic, vc, blogs and tech, each an independent Claude, OpenAI or Gemini agent call. An optional collation pass audits the sources. A synthesis agent writes Obsidian Markdown: a summary, a sources file and the lanes." font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+<defs><marker id="head-5cc8ea" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8 L9 5 L0 9.2 z" fill="#5cc8ea"/></marker><marker id="head-63e99a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8 L9 5 L0 9.2 z" fill="#63e99a"/></marker><marker id="head-7f8ea3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8 L9 5 L0 9.2 z" fill="#7f8ea3"/></marker></defs>
+<rect x="1" y="1" width="1278" height="518" rx="18" fill="#0f1722" stroke="#24344b"/>
+<rect x="40" y="216" width="160" height="92" rx="12" fill="#172335" stroke="#b3b8ff" stroke-width="2"/>
+<text x="120.0" y="259.0" font-size="22" font-weight="700" fill="#b3b8ff" text-anchor="middle">Brief</text>
+<text x="120.0" y="284.0" font-size="15.5" font-weight="400" fill="#93a3b8" text-anchor="middle">the research question</text>
+<rect x="240" y="216" width="180" height="92" rx="12" fill="#172335" stroke="#7f8ea3" stroke-width="2"/>
+<text x="330.0" y="259.0" font-size="22" font-weight="700" fill="#e6edf6" text-anchor="middle">Orchestrator</text>
+<text x="330.0" y="284.0" font-size="15.5" font-weight="400" fill="#93a3b8" text-anchor="middle">splits it into lanes</text>
+<polyline points="200,262 234,262" fill="none" stroke="#7f8ea3" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#head-7f8ea3)"/>
+<rect x="520" y="92" width="190" height="44" rx="22" fill="#172335" stroke="#5cc8ea" stroke-width="2"/>
+<text x="615" y="120" font-size="17" font-weight="600" fill="#e6edf6" text-anchor="middle">financial</text>
+<path d="M420,262 C467.0,262 467.0,114 514,114" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round" marker-end="url(#head-5cc8ea)"/>
+<path d="M710,114 C744.0,114 744.0,262 778,262" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round"/>
+<rect x="520" y="152" width="190" height="44" rx="22" fill="#172335" stroke="#5cc8ea" stroke-width="2"/>
+<text x="615" y="180" font-size="17" font-weight="600" fill="#e6edf6" text-anchor="middle">frontier</text>
+<path d="M420,262 C467.0,262 467.0,174 514,174" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round" marker-end="url(#head-5cc8ea)"/>
+<path d="M710,174 C744.0,174 744.0,262 778,262" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round"/>
+<rect x="520" y="212" width="190" height="44" rx="22" fill="#172335" stroke="#5cc8ea" stroke-width="2"/>
+<text x="615" y="240" font-size="17" font-weight="600" fill="#e6edf6" text-anchor="middle">academic</text>
+<path d="M420,262 C467.0,262 467.0,234 514,234" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round" marker-end="url(#head-5cc8ea)"/>
+<path d="M710,234 C744.0,234 744.0,262 778,262" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round"/>
+<rect x="520" y="272" width="190" height="44" rx="22" fill="#172335" stroke="#5cc8ea" stroke-width="2"/>
+<text x="615" y="300" font-size="17" font-weight="600" fill="#e6edf6" text-anchor="middle">vc</text>
+<path d="M420,262 C467.0,262 467.0,294 514,294" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round" marker-end="url(#head-5cc8ea)"/>
+<path d="M710,294 C744.0,294 744.0,262 778,262" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round"/>
+<rect x="520" y="332" width="190" height="44" rx="22" fill="#172335" stroke="#5cc8ea" stroke-width="2"/>
+<text x="615" y="360" font-size="17" font-weight="600" fill="#e6edf6" text-anchor="middle">blogs</text>
+<path d="M420,262 C467.0,262 467.0,354 514,354" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round" marker-end="url(#head-5cc8ea)"/>
+<path d="M710,354 C744.0,354 744.0,262 778,262" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round"/>
+<rect x="520" y="392" width="190" height="44" rx="22" fill="#172335" stroke="#5cc8ea" stroke-width="2"/>
+<text x="615" y="420" font-size="17" font-weight="600" fill="#e6edf6" text-anchor="middle">tech</text>
+<path d="M420,262 C467.0,262 467.0,414 514,414" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round" marker-end="url(#head-5cc8ea)"/>
+<path d="M710,414 C744.0,414 744.0,262 778,262" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linecap="round"/>
+<polyline points="778,262 804,262" fill="none" stroke="#5cc8ea" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#head-5cc8ea)"/>
+<text x="615" y="68" font-size="12.5" font-weight="700" fill="#93a3b8" text-anchor="middle" letter-spacing="1.6">UP TO SIX LANES, IN PARALLEL</text>
+<text x="615" y="476" font-size="15" font-weight="400" fill="#93a3b8" text-anchor="middle">each lane is its own agent call:</text>
+<text x="615" y="497" font-size="15" font-weight="400" fill="#93a3b8" text-anchor="middle">Claude, OpenAI or Gemini</text>
+<rect x="810" y="216" width="180" height="92" rx="12" fill="#172335" stroke="#f2c776" stroke-width="2"/>
+<text x="900.0" y="259.0" font-size="22" font-weight="700" fill="#f2c776" text-anchor="middle">Synthesis</text>
+<text x="900.0" y="284.0" font-size="15.5" font-weight="400" fill="#93a3b8" text-anchor="middle">one agent writes it up</text>
+<rect x="810" y="112" width="180" height="56" rx="12" fill="#172335" stroke="#7f8ea3" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="900" y="136" font-size="16.5" font-weight="600" fill="#e6edf6" text-anchor="middle">Collation</text>
+<text x="900" y="156" font-size="14" font-weight="400" fill="#93a3b8" text-anchor="middle">optional source audit</text>
+<polyline points="900,168 900,210" fill="none" stroke="#7f8ea3" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#head-7f8ea3)"/>
+<rect x="1036" y="216" width="204" height="92" rx="12" fill="#172335" stroke="#63e99a" stroke-width="2"/>
+<text x="1138.0" y="259.0" font-size="20" font-weight="700" fill="#63e99a" text-anchor="middle">Obsidian Markdown</text>
+<text x="1138.0" y="284.0" font-size="15.5" font-weight="400" fill="#93a3b8" text-anchor="middle">summary · sources · lanes</text>
+<polyline points="990,262 1030,262" fill="none" stroke="#63e99a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#head-63e99a)"/>
+<text x="1138" y="352" font-size="14.5" font-weight="400" fill="#93a3b8" text-anchor="middle">batch APIs by default</text>
+<text x="1138" y="374" font-size="13.5" fill="#93a3b8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">--sync runs it now</text>
+</svg>

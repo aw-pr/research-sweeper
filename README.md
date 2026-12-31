@@ -55,18 +55,7 @@ Use `--check` to preview placement without writing. See [AGENTS.md](AGENTS.md#il
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    Brief[Research Brief] --> Orch[Orchestrator]
-    Orch --> L1[Lane: financial]
-    Orch --> L2[Lane: frontier]
-    Orch --> L3[Lane: academic]
-    Orch --> L4[Lane: vc]
-    Orch --> L5[Lane: blogs]
-    Orch --> L6[Lane: tech]
-    L1 & L2 & L3 & L4 & L5 & L6 --> Synth[Synthesis Agent]
-    Synth --> Out[Obsidian Markdown<br/>summary - sources - lanes]
-```
+![How research-sweeper works: an orchestrator turns one research brief into up to six parallel lanes, financial, frontier, academic, vc, blogs and tech, each an independent Claude, OpenAI or Gemini agent call. An optional collation pass audits the sources. A synthesis agent writes Obsidian Markdown: a summary, a sources file and the lanes.](docs/images/architecture.svg)
 
 ## Built-in deep research vs this harness
 
