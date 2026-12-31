@@ -259,7 +259,7 @@ npx ts-node research-sweep.ts --re-synthesise <folder>
 
 ## Notes
 
-- Keep `AGENTS.md`, `README.md` and the two skill files aligned when you change auth, lanes, models, or output behavior.
+- Keep `AGENTS.md`, `README.md`, the guides under `docs/` (`RUNNING.md`, `DEPTHS.md`, `OUTPUT.md`, `BRIEFS.md`) and the two skill files aligned when you change auth, lanes, models, or output behavior. The README is the pitch and first run; operating detail belongs in the guides.
 - `--brief-file` reads exactly four sections of the brief markdown and ignores the rest: `## Topic string` and `## Sub-questions` (both reach the lanes and synthesis), `## Lane directive` (lane agents only), and `## Synthesis directive` (synthesis only). The two directive sections are free-form role/audience/output-contract text, so a brief can send the lanes in as domain specialists and still have the report land at a different altitude. Unread `##` sections are reported at submit time by `warnOnIgnoredSections()` rather than silently dropped.
 - The lane directive is appended to `SHARED_LANE_SCAFFOLDING` by `buildLaneSystemPrefix()` (`src/prompts.ts`), after the schema and output-discipline rules so it cannot displace them. All three providers call it for both sync and batch lanes, so it sits inside the cached system prefix: one cache write per sweep, one read per lane. Do not move directive text into the per-lane user message, that multiplies the write by the lane count. `--re-synthesise` picks the synthesis directive back up from the cached `lanes-*.json` config.
 - `batch-search.sh`, `list-batches.sh`, and `resume-batch.sh` should stay on the `op-fetch` path (they all call `run-secure-sweep.sh`) for API-key execution.
