@@ -9,8 +9,8 @@ import { SourceItem } from "./types";
 // guessing. Wiring:
 //
 //   - OpenAI api-key: Responses API `text.format` json_schema (strict).
-//   - OpenAI codex-cli: the same schema passed via `codex exec --output-schema`
-//     (verified available on codex-cli 0.144.4).
+//   - OpenAI codex: the same schema passed as the Codex SDK turn's
+//     `outputSchema` option.
 //   - Claude api-key: a `submit_lane_findings` tool whose input_schema is the
 //     contract. On models that accept it, `tool_choice: any` forces some tool
 //     use; the prompt requests web search first, but that setting alone cannot
@@ -27,7 +27,7 @@ const SOURCES_DESC = "The retrieved sources. Each item MUST use the exact field 
 const SIGNIFICANCE_DESC = "Why this source matters to the topic. Use this exact field name (not core_relevance / why_it_matters / etc.).";
 
 // The single lane-response schema, shared by every schema-capable route:
-// OpenAI Responses `text.format` (strict), `codex exec --output-schema`, and
+// OpenAI Responses `text.format` (strict), the Codex SDK `outputSchema`, and
 // the Claude strict tool below. Strict-mode constraints: every property in
 // `required`, `additionalProperties: false`; genuinely-optional fields are
 // expressed as nullable unions.
@@ -145,6 +145,18 @@ export function normaliseUrlKey(url: string): string {
   } catch {
     return url.trim();
   }
+}
+
+// Session and campaign parameters that search results sometimes carry. They
+// can arrive glued to the path with "&" and no "?", so this works on the raw
+// string and leaves every other parameter alone.
+const TRACKING_PARAM = /([?&])(?:gsessionid|gclid|fbclid|utm_[a-z0-9_]+)=[^&#]*/gi;
+
+export function stripTrackingParams(url: string): string {
+  return url
+    .replace(TRACKING_PARAM, (_match, separator: string) => (separator === "?" ? "?" : ""))
+    .replace(/\?&/, "?")
+    .replace(/\?(?=#|$)/, "");
 }
 
 function outletFromUrl(url: string): string | undefined {

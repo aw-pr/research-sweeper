@@ -5,7 +5,10 @@ const mockCreate = vi.fn();
 vi.mock("@anthropic-ai/sdk", () => {
   return {
     default: class MockAnthropic {
-      messages = { create: (params: unknown) => mockCreate(params) };
+      messages = {
+        create: (params: unknown) => mockCreate(params),
+        stream: (params: unknown) => ({ finalMessage: () => mockCreate(params) }),
+      };
       constructor() {
         // no-op — options aren't asserted in this file (see claude-retry.test.ts)
       }
@@ -39,7 +42,7 @@ function toolResponse(stopReason: string) {
       {
         type: "tool_use",
         name: "submit_lane_findings",
-        input: { narrative: "narrative text", sources: [] },
+        input: { narrative: "narrative text", sources: [{ title: "Source", url: "https://example.com/s", date: "2026", outlet: "Example", significance: "test" }] },
       },
     ],
     usage: { input_tokens: 10, output_tokens: 5 },

@@ -41,7 +41,7 @@ for ((i = 1; i <= $#; i++)); do
     next=$((i + 1))
     if [[ $next -le $# ]]; then
       case "${!next}" in
-        gemini-oauth|gemini_oauth)
+        gemini-oauth|gemini_oauth|oauth)
           gemini_oauth=1
           ;;
       esac
@@ -88,6 +88,7 @@ if [[ "$claude_oauth" == "1" && "$from_batch" == "1" ]]; then
   exec op-fetch \
     --pass RESEARCH_SWEEPER_OUTPUT_DIR \
     --pass CODEX_HOME \
+    --pass FINOPS_MONITOR_PATH \
     ANTHROPIC_API_KEY="$OP_REF_ANTHROPIC_API_KEY" \
     CLAUDE_CODE_OAUTH_TOKEN="$OP_REF_CLAUDE_CODE_OAUTH_TOKEN" \
     -- npx ts-node research-sweep.ts "$@"
@@ -125,6 +126,7 @@ if [[ "$provider_gemini" == "1" ]]; then
   exec op-fetch \
     --pass RESEARCH_SWEEPER_OUTPUT_DIR \
     --pass CODEX_HOME \
+    --pass FINOPS_MONITOR_PATH \
     GEMINI_API_KEY="$OP_REF_GEMINI_API_KEY" \
     -- npx ts-node research-sweep.ts "$@"
 fi
@@ -133,6 +135,7 @@ fi
 exec op-fetch \
   --pass RESEARCH_SWEEPER_OUTPUT_DIR \
   --pass CODEX_HOME \
+  --pass FINOPS_MONITOR_PATH \
   ANTHROPIC_API_KEY="$OP_REF_ANTHROPIC_API_KEY" \
   OPENAI_API_KEY="$OP_REF_OPENAI_API_KEY" \
   -- npx ts-node research-sweep.ts "$@"

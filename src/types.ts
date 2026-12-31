@@ -1,6 +1,6 @@
 export type Provider = "claude" | "openai" | "gemini";
 export type Lane = "financial" | "frontier" | "academic" | "vc" | "blogs" | "tech";
-export type Depth = "shallow" | "standard" | "deep";
+export type Depth = "shallow" | "standard" | "deep" | "mariana";
 
 export interface SweepConfig {
   provider: Provider;
@@ -23,6 +23,10 @@ export interface SweepConfig {
   noSearch?: boolean;
   laneModel?: "haiku" | "sonnet";
   synthesisModel?: string;
+  collate?: boolean;
+  collationModel?: string;
+  // Request-scoped only. The audit must not enter the publishable lane cache.
+  writing?: { stage: "collation" } | { stage: "final"; audit: string };
   // Generic explicit lane-model id override (provider-specific string, e.g.
   // "gemini-2.5-flash-lite"). Honoured by the Gemini provider; lets a deep
   // sweep run on a free-tier-eligible model. Claude/OpenAI ignore it.
@@ -80,11 +84,13 @@ export interface LaneResult {
   // prefix so downstream synthesis can see the gap instead of treating a
   // partial submit_lane_findings input as a complete lane.
   truncated?: boolean;
+  // True when the lane parsed cleanly but matched stop-reason.ts's isLaneStub
+  // shape; the narrative carries STUB_MARKER.
+  stub?: boolean;
 }
 
 export interface LaneDefinition {
   label: string;
-  outlets: string[];
   searchFocus: string;
   systemPrompt: string;
 }
@@ -94,6 +100,7 @@ export interface DepthDefinition {
   sourcesPerLane: number;
   laneMaxTokens: number;
   synthesisMaxTokens: number;
+  collationMaxTokens?: number;
   description: string;
   synthGuide: string;
 }
@@ -112,7 +119,18 @@ export interface SweepJob {
   resubmittedFrom?: string;
 }
 
+export interface CollationUsage {
+  model: string;
+  batched: boolean;
+  tokensIn: number;
+  tokensOut: number;
+  reasoningOut?: number;
+  openaiCachedIn?: number;
+  openaiCacheWriteIn?: number;
+}
+
 export interface TokenBreakdown {
+  collation?: CollationUsage;
   lanesIn: number;
   lanesOut: number;
   synthesisIn: number;
@@ -137,6 +155,9 @@ export interface TokenBreakdown {
   // Number of OpenAI web_search calls. Absent means unavailable, rather than
   // zero, so cost reporting can state that tool fees were not observed.
   openaiWebSearchCalls?: number;
+  // Claude API-key web_search calls, billed per search on top of tokens.
+  // Absent on the OAuth route, where searches draw on the subscription.
+  claudeWebSearchCalls?: number;
 }
 
 export interface RunStats {
@@ -166,6 +187,9 @@ export interface RunStats {
   // False on a batch run whose provider has no batch-synthesis endpoint, so
   // the synthesis half billed at full price. Drives the cost estimate.
   synthesisBatched?: boolean;
+  // True for a --re-synthesise pass: lane tokens count only lanes re-run on
+  // that pass, since cached lanes were paid for by the original run.
+  reSynthesis?: boolean;
 }
 
 export interface FileNames {

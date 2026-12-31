@@ -11,8 +11,8 @@ URL (e.g. `myorg/myrepo`), `PUBLISH_BRANCH` = the line that becomes public
 
 ## Model (read this first)
 
-The history is **shared at the root but not identical**. There is one line of
-development and one curated line derived from it:
+There is one line of development and one curated line derived from it. They
+carry the same public content but do not share commits:
 
 - **`dev`**: the working branch on `PRIV`. Atomic commits, per-agent author
   attribution. This is the canonical line; all work lands here.
@@ -29,16 +29,9 @@ most two of {tracked, published-by-fast-forward, absent-from-public}; curated
 replay is what buys all three. The divergence is the accepted cost, not drift.
 
 Run the replay with `bash scripts/publish-sync.sh --apply`; never
-`git merge --ff-only dev`. The canonical script and the full rationale live in
-mcp-hub (`docs/PUBLISH-SYNC.md`, `docs/BRANCH-PROTECTION.md`); the copy here is
-distributed by `sync-guard-hooks.sh` and should stay identical to it.
-
-> **No per-batch squash.** Earlier versions of this doc told you to
-> `git merge --squash wip/<thing>` into `publish`. That collapsed atomic commits
-> into one giant commit and is no longer the workflow. Preserve the atomic,
-> per-agent-authored history; the only squash this repo ever did was the one-time
-> orphan seed (see "History note"). If a doc or memory still describes a
-> squash-merge step, it is stale.
+`git merge --ff-only dev`. The script and the hooks under `scripts/git-hooks/`
+are vendored copies of a guard set maintained outside this repo; keep them
+identical to that source instead of editing them here.
 
 ## Default publish: PR-for-publish
 
@@ -81,28 +74,18 @@ branch (the PR source) without the `PUBLISH_GUARD_OK` sentinel (the PR review
 is the safeguard on that path), but it still runs the private-file tree scan,
 fail-closed, exactly as it does on the `main` path. See "The gate" below.
 
-## Fast path: `git publish` (ff-push, requires the PR attestation)
+## Direct publish (an opt-out, not used here)
 
-The pre-push hook now enforces the PR boundary (`publishguard.boundary`,
-default `pr`): the push to `PUB/main` is rejected unless
-`PUBLISH_PR_REVIEWED=1` is set, attesting that a `publish → main` PR was
-opened and its diff reviewed. The ff push then completes the PR: GitHub
-marks it merged when the base receives the head SHAs. Repo-level opt-out:
-`git config publishguard.boundary direct`.
+The pre-push hook enforces the PR boundary (`publishguard.boundary`, default
+`pr`): a push to `PUB/main` is refused and there is no environment-variable
+override. Under that boundary `git publish` is the same PR-source push as
+`git publish-pr`. A repo that wants a direct fast-forward instead sets
+`git config publishguard.boundary direct` and re-runs
+`scripts/install-guards.sh`; `git publish` then becomes
+`git push origin publish && PUBLISH_GUARD_OK=1 git push PUB publish:main`.
+This repo leaves the boundary at `pr`.
 
-For a batch whose PR diff has been reviewed, finish with:
-
-```sh
-bash scripts/publish-sync.sh --apply   # replay dev onto publish, private paths stripped
-git switch publish
-PUBLISH_PR_REVIEWED=1 git publish  # backs up to origin, then ff-pushes PUB main behind the gate
-git switch dev                   # back to the working branch
-```
-
-`git publish` is the alias
-`git push origin publish && PUBLISH_GUARD_OK=1 git push PUB publish:main`. It
-backs up to the private remote first, then publishes. Never hand-type
-`git push PUB publish:main`: the gate blocks it and points you back here.
+## Replay conflicts
 
 `publish-sync.sh` refuses rather than guessing if the replay would conflict.
 Resolve toward `dev`'s version (`git checkout <commit> -- <file>`), since `dev`
@@ -118,27 +101,25 @@ The guard ships at `scripts/git-hooks/` and installs via
   in the gitignored `.publish-guard.local`, plus never-commit paths (`.env`,
   `*.local`, `op-refs.local.sh`, `.publish-guard.local`) regardless of
   `.gitignore` state.
-- `pre-push`: on `PUB` (matched by `publishguard.publicmatch`): the default
-  branch (`main`/`master`) may be pushed only when `PUBLISH_GUARD_OK=1` is set
-  (which only `git publish` does), only as a **fast-forward**, and only if no
-  `publishguard.privatefile` (e.g. `HANDOFF.md`) is present in the pushed tree.
-  The PR-source branch (`publishguard.prsource`, default `publish`) may also be
-  pushed as a non-default ref: no sentinel required, but the same
-  private-file scan still runs, fail-closed. Any other non-default ref,
-  non-fast-forward pushes to the default branch, and private-file leaks are
-  rejected.
+- `pre-push`: on `PUB` (matched by `publishguard.publicmatch`), the PR-source
+  branch (`publishguard.prsource`, default `publish`) may be pushed as a
+  non-default ref after a private-file scan of the pushed tree, fail-closed.
+  The default branch (`main`/`master`) is refused outright under the `pr`
+  boundary. Under `direct` it is accepted only with the `PUBLISH_GUARD_OK=1`
+  sentinel, only as a fast-forward, and only if no `publishguard.privatefile`
+  path is in the pushed tree. Any other ref on `PUB` is rejected.
 
 Why fail-closed rather than a warning: publishing is effectively irreversible.
 Objects stay fetchable by SHA and content gets cached and indexed. A guard for an
 irreversible outward action has to stop it and point at the right command.
 
-Deliberate one-off override: `git commit --no-verify` / `git push --no-verify`.
-These are intentional escape hatches and should not appear in routine workflows.
+`--no-verify` skips the hooks entirely. It is not part of any workflow here: the
+pre-push hook is the last check between a private file and a public head.
 
 ## Config keys
 
 Set once per machine via `git config --local`; never committed, which keeps org
-and repo names out of the tracked tree. Current values for this repo:
+and repo names out of the tracked tree. The keys, with placeholder values:
 
 ```sh
 git config publishguard.publicmatch   'PUB_MATCH'
@@ -149,6 +130,7 @@ git config publishguard.sentinel      'PUBLISH_GUARD_OK'
 git config publishguard.historymode   'preserve'   # atomic commits; no per-batch squash
 git config publishguard.privatefile   'HANDOFF.md'
 git config publishguard.prsource      'publish'    # PR-source branch allowed on PUB
+git config publishguard.boundary      'pr'         # default; 'direct' allows the ff push
 ```
 
 `scripts/install-guards.sh` reads these and writes the `git publish` and
@@ -156,11 +138,10 @@ git config publishguard.prsource      'publish'    # PR-source branch allowed on
 aliases are left inert and the pre-push hook is a no-op on all remotes: the
 correct state on a fresh clone before the operator has set the public-remote
 details. `historymode` is informational (surfaced in guard messages); it
-records the convention: `preserve` means atomic fast-forward, never a
-per-batch squash. `prsource` is local-only config (never committed). It is
-not one of the five keys `install-guards.sh` prompts for when unset, since it
-defaults sensibly to `publishbranch`; set it explicitly only if the PR-source
-branch should differ from `publish`.
+records the convention: `preserve` means atomic commits, never a per-batch
+squash. `prsource` defaults to `publishbranch`; set it only if the PR-source
+branch should differ from `publish`. The installer never prompts: it prints the
+`git config` lines for whatever is unset.
 
 ## What is private, and how
 
@@ -171,48 +152,36 @@ files that must be tracked on `dev` but stripped before they reach `PUB`:
 
 - **Gitignored, never public:** `.env*`, `*.local`, `op-refs.local.sh`,
   `.publish-guard.local`, `runs/*.json` (job/state **and** `stats.json`), and
-  `logs/`.
+  `logs/`. `runs/stats.json` stays out because it records the topic of every
+  sweep, which is operator activity, not repo documentation.
 - **Tracked on `dev`, stripped at publish** (`publishguard.privatefile`):
   `HANDOFF.md`: the dated operator log. Tracked so it follows worktrees and
   clones; removed from every replayed commit so it never reaches `PUB`.
-- **Tracked, intentionally public:** the ~25 briefs already tracked under
-  `prompts/` (shipped as worked examples) and the three curated
+- **Tracked, intentionally public:** the brief template and three example
+  briefs tracked under `prompts/` and the three curated
   `results/2026-04-07-*.md` examples.
-
-`runs/stats.json` used to be tracked on the grounds that its paths are recorded
-relative to the home dir. Path-safety was the wrong test: the ledger also records
-the **topic string of every sweep**, so publishing it publishes a running log of
-what the operator researches and when. Treat the run ledger as operator activity,
-not repo documentation. `scripts/analyze-cache.ts` still reads it from the local
-working copy; a fresh clone simply has no run history to analyse yet.
 - **Gitignored directory with a curated tracked subset:** both `prompts/` and
   `results/` are listed in `.gitignore`, so *new* files dropped there are not
   auto-staged. Only briefs and examples you deliberately `git add` become
-  tracked, and those reach the public mirror on the next fast-forward. This is
+  tracked, and those reach the public mirror on the next replay. This is
   intentional: it keeps scratch briefs and raw run outputs private while letting
   a hand-picked set ship as documentation.
 
-If a file must never be public, it has to be gitignored. Keeping it only on `dev`
-is no longer protection.
+A file that must never be public is either gitignored or listed in
+`publishguard.privatefile`. Being on `dev` is not protection by itself: anything
+tracked there and not listed is replayed.
 
 ## When to re-audit
 
-Run the `repo-publish-audit` skill before publishing if more than ten-ish commits
-have landed on `dev` since the last publish, after any `.gitignore` change, after
-any change to `scripts/git-hooks/*`, or after editing `.publish-guard.local`. A
-fast-forward exposes the **history** of the commits it brings, not just the
-current tree, so the audit covers the range `PUB/main..dev`, not only the working
-tree.
+Audit the range about to be replayed for personal, machine-specific or secret
+content if more than ten or so commits have landed on `dev` since the last
+publish, after any `.gitignore` change, after any change to
+`scripts/git-hooks/*`, or after editing `.publish-guard.local`. A replay
+publishes each commit's diff and message, not just the final tree, so the audit
+covers the commits, not only the working tree.
 
-## History note (the squashes, done once)
+## History note
 
-The public mirror was seeded by an orphan-squash (`research-sweeper: multi-lane
-agentic research harness`) that buried messy pre-publication history. A later
-one-off catch-up commit (`chore: retire in-process MCP server; sync recent CLI
-work`) also bundled several dev commits. Those squashes are already on `PUB/main`
-and are immutable. On 2026-06-09 the working line was rebuilt off `publish` so the
-two share one linear history (the previous diverged `dev` is archived privately as
-`dev-archive-20260609` on `origin`). From that point onward, `dev` and `publish`
-are one linear, atomic history and the normal flow above is all you need. The
-orphan-squash and catch-up squash are not part of routine publishing and should
-not be repeated.
+The public mirror was seeded by a one-time orphan squash, and one later catch-up
+commit bundled several changes. Both are immutable on `PUB/main` and are not
+part of routine publishing; do not repeat them.

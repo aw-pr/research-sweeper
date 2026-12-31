@@ -42,7 +42,7 @@ describe("supportsEffort", () => {
     (model) => expect(supportsEffort(model)).toBe(false)
   );
 
-  it.each(["claude-opus-4-5", "claude-opus-4-8", "claude-sonnet-5", "claude-opus-5", "claude-opus-5-5", "claude-fable-5-1", "claude-opus-6"])(
+  it.each(["claude-opus-4-5", "claude-opus-4-8", "claude-sonnet-5", "claude-opus-5", "claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-1", "claude-opus-6"])(
     "is true for %s",
     (model) => expect(supportsEffort(model)).toBe(true)
   );

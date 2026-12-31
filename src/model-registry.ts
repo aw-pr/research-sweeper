@@ -1,6 +1,6 @@
 import * as fs from "fs";
-import * as os from "os";
 import * as path from "path";
+import { expandHome } from "./env";
 
 // Optional fleet model registry (a models.json keyed `claude.opus`,
 // `claude.sonnet`, ... plus a `pricing` map). Opt-in via this env var so a
@@ -18,12 +18,6 @@ export interface RegistryPricing {
 type RegistryJson = Record<string, unknown>;
 
 let cached: { path: string; registry: RegistryJson | null } | null = null;
-
-function expandHome(p: string): string {
-  if (p === "~") return os.homedir();
-  if (p.startsWith("~/")) return path.join(os.homedir(), p.slice(2));
-  return p;
-}
 
 // Read lazily (not at import) so a MODEL_REGISTRY set in .env.local, which
 // main() loads after imports, still applies. Cached per resolved path.

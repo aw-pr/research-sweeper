@@ -56,7 +56,7 @@ describe("claudeLaneToolConfig", () => {
     }
   );
 
-  it.each(["claude-opus-5-5", "claude-fable-5-1", "claude-opus-6", "claude-sonnet-5-5", "claude-something-new"])(
+  it.each(["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-fable-5-1", "claude-opus-6", "claude-sonnet-5-5", "claude-something-new"])(
     "uses auto + a submit instruction on %s, which rejects (or may reject) forced tool_choice",
     (model) => {
       for (const noSearch of [false, true]) {

@@ -6,15 +6,16 @@ import { parseBriefFile, warnOnIgnoredSections } from "./src/brief";
 import { DEPTH_CONFIG, LANE_CONFIG } from "./src/config";
 import { runAuthCheck } from "./src/auth-check";
 import { loadDotEnv, researchRoot } from "./src/env";
+import { configureMariana } from "./src/mariana";
 import { saveJob } from "./src/jobs";
 import { classifyLaneOutcomes, defaultMinLanes } from "./src/lane-outcomes";
 import { computeFileNames, prepareOutputTarget, writeOutput } from "./src/output";
 import { getProvider } from "./src/providers";
-import { appendRunStats, buildRunStats, collectParseModes, displayStats, warnUnpricedModels } from "./src/stats";
-import { LaneResult, Provider, SweepConfig, SweepJob, TokenBreakdown } from "./src/types";
+import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes, displayStats, warnUnpricedModels } from "./src/stats";
+import { Lane, LaneResult, Provider, SweepConfig, SweepJob, TokenBreakdown } from "./src/types";
 import { applyAuthFlag, parseAuthOverrides } from "./src/cli/auth-flags";
 import { getPollIntervalMs, listBatches, resumeBatch, resubmitFailedBatch, waitAllBatches } from "./src/cli/batches";
-import { capLaneSourcesByDepth, reSynthesise } from "./src/cli/synthesis";
+import { capLaneSourcesByDepth, reSynthesise, runSynthesisOptimised, warnThinLanes } from "./src/cli/synthesis";
 
 type FlagHandler = (config: Partial<SweepConfig>, nextArg: () => string) => void;
 
@@ -48,7 +49,7 @@ const RUN_FLAG_HANDLERS: Record<string, FlagHandler> = {
     config.lanes = nextArg().split(",").map((lane) => lane.trim()) as SweepConfig["lanes"];
   },
   "--depth": (config, nextArg) => {
-    config.depth = nextArg() as SweepConfig["depth"];
+    config.depth = parseDepth(nextArg());
   },
   "--folder": (config, nextArg) => {
     config.outputDir = path.join(researchRoot(), nextArg());
@@ -74,6 +75,12 @@ const RUN_FLAG_HANDLERS: Record<string, FlagHandler> = {
   "--lane-model-id": (config, nextArg) => {
     config.laneModelId = nextArg();
   },
+  "--collate": (config) => { config.collate = true; },
+  "--collation-model": (config, nextArg) => {
+    config.collate = true;
+    config.collationModel = nextArg();
+    if (!config.collationModel || config.collationModel.startsWith("--")) throw new Error("--collation-model requires a model id");
+  },
   "--synthesis-model": (config, nextArg) => {
     config.synthesisModel = nextArg();
   },
@@ -87,6 +94,12 @@ const RUN_FLAG_HANDLERS: Record<string, FlagHandler> = {
   "--gemini-auth": authFlagHandler("--gemini-auth"),
   "--openai-auth": authFlagHandler("--openai-auth"),
 };
+
+function parseDepth(value: string): SweepConfig["depth"] {
+  if (value === "mariana-deep") return "mariana";
+  if (!Object.prototype.hasOwnProperty.call(DEPTH_CONFIG, value)) throw new Error("Unknown depth: " + value);
+  return value as SweepConfig["depth"];
+}
 
 function parseArgs(): Partial<SweepConfig> {
   const args = process.argv.slice(2);
@@ -124,13 +137,13 @@ async function resolveConfig(partial: Partial<SweepConfig>): Promise<SweepConfig
     toYear = toYearValue === "" ? null : parseInt(toYearValue, 10);
   }
 
-  let lanes = partial.lanes;
+  let lanes = partial.lanes ?? (partial.depth === "mariana" ? Object.keys(LANE_CONFIG) as Lane[] : undefined);
   if (!lanes) {
     const laneStr = await promptUser("Source lanes (financial, frontier, academic, vc, blogs, tech — comma separated)", "financial,frontier,academic,vc,blogs,tech");
     lanes = laneStr.split(",").map((lane) => lane.trim()) as SweepConfig["lanes"];
   }
 
-  const depth = partial.depth || ((await promptUser("Depth (shallow/standard/deep)", "shallow")) as SweepConfig["depth"]);
+  const depth = partial.depth || parseDepth(await promptUser("Depth (shallow/standard/deep/mariana)", "shallow"));
   let outputDir = partial.outputDir;
   if (!outputDir) {
     const defaultFolder = topic.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
@@ -156,6 +169,8 @@ async function resolveConfig(partial: Partial<SweepConfig>): Promise<SweepConfig
     noSearch: partial.noSearch,
     laneModel: partial.laneModel,
     synthesisModel: partial.synthesisModel,
+    collate: partial.collate,
+    collationModel: partial.collationModel,
     laneModelId: partial.laneModelId,
     claudeAuth: partial.claudeAuth,
     geminiAuth: partial.geminiAuth,
@@ -164,9 +179,60 @@ async function resolveConfig(partial: Partial<SweepConfig>): Promise<SweepConfig
   };
 }
 
+const USAGE = `research-sweep: multi-lane research sweeps written as Obsidian-ready markdown
+
+Usage:
+  npx ts-node research-sweep.ts [run flags]        submit a sweep (batch by default)
+  ./run-secure-sweep.sh [run flags]                same, with keys resolved by the wrapper
+
+Run flags (any of topic/from/lanes/depth/folder left out is prompted for):
+  --topic "<text>"              research topic (or supply --brief-file)
+  --brief-file <path>           markdown brief; see prompts/sweep-template.md
+  --from <year> [--to <year>]   date range; --to defaults to the present
+  --lanes <a,b,c>               ${Object.keys(LANE_CONFIG).join(", ")}
+  --depth <tier>                ${Object.keys(DEPTH_CONFIG).map((d) => `${d} (${DEPTH_CONFIG[d as keyof typeof DEPTH_CONFIG].sourcesPerLane} sources/lane)`).join(", ")}
+  --folder <name>               output folder under RESEARCH_SWEEPER_OUTPUT_DIR (default ./output)
+  --output <dir>                explicit output directory instead of --folder
+  --provider <name>             claude (default), openai, gemini
+  --sync                        run now and wait for the result (default is --batch)
+  --wait | --wait-all           after a batch submit, poll and collect this job / every pending job
+  --poll <seconds>              polling interval for --wait / --wait-all (default 30)
+  --depth mariana               Claude API only, six deep lanes by default, Opus audit and Fable decision paper
+  --collate                     audit shared evidence before synthesis (one extra model call)
+  --collation-model <id>        select the audit model on the same provider (implies --collate)
+  --synthesis-model <id>        override the synthesis model
+  --lane-model haiku|sonnet     override the Claude lane model
+  --lane-model-id <id>          explicit lane model id (Gemini)
+  --claude-auth api-key|claude-oauth
+  --openai-auth api-key|codex
+  --gemini-auth api-key|gemini-oauth
+  --no-search                   model knowledge only, no web search or grounding
+  --min-lanes <n>               abort synthesis if fewer lanes returned content
+  --test                        cheapest models, for a wiring check
+  --overwrite                   allow replacing existing output files
+
+Other commands:
+  --list                                   list batch jobs and their status
+  --resume <batchId>                       collect a finished batch and synthesise
+  --resubmit-failed <batchId>              resend only the failed lanes of a batch (Claude)
+  --re-synthesise <folder>                 rebuild the summary from cached lanes
+      [--from-batch <batchId>] [--rerun-lanes <a,b>]
+  --stats                                  list recorded runs with token cost
+  --auth-check [target] [--env-file <f>]   live credential check; targets: anthropic-api,
+                                           openai-api, codex, claude-oauth, gemini-api, gemini-oauth
+  --help, -h                               this text
+
+Unrecognised flags are ignored, so check spelling before a paid run.
+Docs: README.md (quick start, auth routes), AGENTS.md (full behaviour reference).
+`;
+
 async function main(): Promise<void> {
-  loadDotEnv();
   const rawArgs = process.argv.slice(2);
+  if (rawArgs.includes("--help") || rawArgs.includes("-h")) {
+    console.log(USAGE);
+    return;
+  }
+  loadDotEnv();
   const hasRunArgs = Object.keys(RUN_FLAG_HANDLERS).some((flag) => rawArgs.includes(flag));
 
   if (rawArgs.includes("--auth-check")) {
@@ -198,8 +264,15 @@ async function main(): Promise<void> {
       const i = rawArgs.indexOf(flag);
       return i !== -1 ? rawArgs[i + 1] : undefined;
     };
+    if (rawArgs.includes("--collation-model") && (!valueAfter("--collation-model") || valueAfter("--collation-model")!.startsWith("--"))) {
+      throw new Error("--collation-model requires a model id");
+    }
     await reSynthesise(folder, fromBatchIndex !== -1 ? rawArgs[fromBatchIndex + 1] : undefined, parseAuthOverrides(rawArgs), {
       synthesisModel: valueAfter("--synthesis-model"),
+      depth: rawArgs.includes("--depth") ? parseDepth(valueAfter("--depth") ?? "") : undefined,
+      collate: rawArgs.includes("--collate") || rawArgs.includes("--collation-model"),
+      collationModel: valueAfter("--collation-model"),
+      rerunLanes: (valueAfter("--rerun-lanes") ?? "").split(",").map((lane) => lane.trim()).filter(Boolean) as Lane[],
     });
     return;
   }
@@ -227,11 +300,15 @@ async function main(): Promise<void> {
 
   const partial = parseArgs();
   const config = await resolveConfig(partial);
+  configureMariana(config);
   const provider = getProvider(config.provider);
   provider.requireApiKey(config);
 
   const validLanes = config.lanes.filter((lane) => Boolean(LANE_CONFIG[lane]));
   if (validLanes.length === 0) throw new Error("Error: no valid lanes specified. Valid options: financial, frontier, academic, vc, blogs, tech");
+  if (config.depth === "mariana" && (validLanes.length !== config.lanes.length || new Set(validLanes).size !== validLanes.length)) {
+    throw new Error("Mariana requires distinct valid lane names");
+  }
   config.lanes = validLanes;
 
   const files = computeFileNames(config.topic);
@@ -352,6 +429,7 @@ Starting parallel lane sweeps...
     config,
     outcomes.filter((entry) => entry.result !== undefined).map((entry) => entry.result as LaneResult)
   );
+  warnThinLanes(config, laneResults);
   const laneTotals = laneResults.reduce(
     (acc, result) => ({
       in: acc.in + result.tokensIn,
@@ -366,7 +444,7 @@ Starting parallel lane sweeps...
   );
   console.log(`\nAll lanes complete in ${((Date.now() - startTime) / 1000).toFixed(1)}s — lanes total: ${laneTotals.in.toLocaleString()} in / ${laneTotals.out.toLocaleString()} out`);
 
-  const synthesis = await provider.runSynthesis(config, laneResults, files.sourcesName);
+  const synthesis = await runSynthesisOptimised(provider, config, laneResults, files.sourcesName, true);
   const synthCacheCreate = (synthesis as { cacheCreateIn?: number }).cacheCreateIn || 0;
   const synthCacheRead = (synthesis as { cacheReadIn?: number }).cacheReadIn || 0;
   const synthReasoning = (synthesis as { reasoningOut?: number }).reasoningOut || 0;
@@ -374,22 +452,25 @@ Starting parallel lane sweeps...
   const synthOpenAICacheWrite = (synthesis as { openaiCacheWriteIn?: number }).openaiCacheWriteIn;
   const openaiLaneCacheKnown =
     config.provider !== "openai" || laneResults.every((result) => result.openaiCachedIn !== undefined && result.openaiCacheWriteIn !== undefined);
+  const syncSearchCalls = claudeWebSearchCalls(config, provider.getAuthMode?.() ?? null, laneResults);
   const openaiWebSearchCalls =
     config.provider !== "openai" ? undefined : config.noSearch ? 0 : laneResults.every((result) => result.searchesFired !== undefined)
       ? laneResults.reduce((sum, result) => sum + (result.searchesFired || 0), 0)
       : undefined;
-  const output = writeOutput(config, synthesis.markdown, laneResults, files, models.synthesis, { allowOverwrite: config.overwrite });
+  const output = writeOutput(config, synthesis.markdown, laneResults, files, models.synthesis, { audit: synthesis.audit, checkpoints: synthesis.checkpoints, allowOverwrite: config.overwrite });
   const totalTime = parseFloat(((Date.now() - startTime) / 1000).toFixed(1));
   const tokens: TokenBreakdown = {
     lanesIn: laneTotals.in,
     lanesOut: laneTotals.out,
+    ...(synthesis.collation ? { collation: synthesis.collation } : {}),
     synthesisIn: synthesis.tokensIn,
     synthesisOut: synthesis.tokensOut,
-    totalIn: laneTotals.in + synthesis.tokensIn,
-    totalOut: laneTotals.out + synthesis.tokensOut,
+    totalIn: laneTotals.in + synthesis.tokensIn + (synthesis.collation?.tokensIn ?? 0),
+    totalOut: laneTotals.out + synthesis.tokensOut + (synthesis.collation?.tokensOut ?? 0),
     cacheCreateIn: laneTotals.cacheCreate + synthCacheCreate,
     cacheReadIn: laneTotals.cacheRead + synthCacheRead,
-    reasoningOut: laneTotals.reasoning + synthReasoning,
+    reasoningOut: laneTotals.reasoning + synthReasoning + (synthesis.collation?.reasoningOut ?? 0),
+    ...(syncSearchCalls !== undefined ? { claudeWebSearchCalls: syncSearchCalls } : {}),
     ...(config.provider === "openai"
       ? {
           ...(openaiLaneCacheKnown

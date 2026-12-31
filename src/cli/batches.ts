@@ -2,14 +2,15 @@
 
 import * as fs from "fs";
 import * as path from "path";
+import { configureMariana } from "../mariana";
 import { LANE_CONFIG } from "../config";
 import { deleteJob, jobsDir, loadJob, saveJob } from "../jobs";
 import { defaultMinLanes } from "../lane-outcomes";
 import { computeFileNames, prepareOutputTarget, writeOutput } from "../output";
 import { getProvider } from "../providers";
-import { appendRunStats, buildRunStats, collectParseModes } from "../stats";
+import { appendRunStats, buildRunStats, claudeWebSearchCalls, collectParseModes } from "../stats";
 import { ProviderAdapter, SweepConfig, SweepJob, TokenBreakdown } from "../types";
-import { capLaneSourcesByDepth, runSynthesisOptimised } from "./synthesis";
+import { capLaneSourcesByDepth, retryStubLanes, runSynthesisOptimised, warnThinLanes, withBatchApiKeyAuth } from "./synthesis";
 
 export function getPollIntervalMs(rawArgs: string[]): number {
   const idx = rawArgs.indexOf("--poll");
@@ -19,6 +20,7 @@ export function getPollIntervalMs(rawArgs: string[]): number {
 
 export async function resumeBatch(batchId: string): Promise<void> {
   const job = loadJob(batchId);
+  configureMariana(job.config);
   const provider = getProvider(job.provider);
   provider.requireApiKey(job.config);
   const status = await provider.getBatchStatus(batchId);
@@ -33,7 +35,10 @@ export async function resumeBatch(batchId: string): Promise<void> {
 
   console.log(`Batch complete — retrieving results...`);
   const submittedLaneModel = provider.getModels(job.config, "batch").lane;
-  const laneResults = capLaneSourcesByDepth(job.config, await provider.collectBatchResults(batchId, job.lanes, submittedLaneModel));
+  const collected = await provider.collectBatchResults(batchId, job.lanes, submittedLaneModel);
+  const laneResults = capLaneSourcesByDepth(job.config, await retryStubLanes(provider, withBatchApiKeyAuth(job.config, job.provider), collected));
+  warnThinLanes(job.config, laneResults);
+  const batchSearchCalls = claudeWebSearchCalls(job.config, "api_key", laneResults);
   const successCount = laneResults.filter((result) => result.sources.length > 0).length;
   const minLanes = job.config.minLanes !== undefined ? job.config.minLanes : defaultMinLanes(job.lanes.length);
   if (successCount < minLanes) {
@@ -62,19 +67,21 @@ export async function resumeBatch(batchId: string): Promise<void> {
   prepareOutputTarget(job.config, files, { allowOverwrite: job.config.overwrite });
   const synthesis = await runSynthesisOptimised(provider, job.config, laneResults, job.sourcesName);
   const synthModel = provider.getModels(job.config, "batch").synthesis;
-  const output = writeOutput(job.config, synthesis.markdown, laneResults, files, synthModel, { allowOverwrite: job.config.overwrite });
+  const output = writeOutput(job.config, synthesis.markdown, laneResults, files, synthModel, { audit: synthesis.audit, checkpoints: synthesis.checkpoints, allowOverwrite: job.config.overwrite });
   deleteJob(batchId);
 
   const tokens: TokenBreakdown = {
     lanesIn: laneTotals.in,
     lanesOut: laneTotals.out,
+    ...(synthesis.collation ? { collation: synthesis.collation } : {}),
     synthesisIn: synthesis.tokensIn,
     synthesisOut: synthesis.tokensOut,
-    totalIn: laneTotals.in + synthesis.tokensIn,
-    totalOut: laneTotals.out + synthesis.tokensOut,
+    totalIn: laneTotals.in + synthesis.tokensIn + (synthesis.collation?.tokensIn ?? 0),
+    totalOut: laneTotals.out + synthesis.tokensOut + (synthesis.collation?.tokensOut ?? 0),
     cacheCreateIn: laneTotals.cacheCreate,
     cacheReadIn: laneTotals.cacheRead,
-    reasoningOut: laneTotals.reasoning + (synthesis.reasoningOut || 0),
+    reasoningOut: laneTotals.reasoning + (synthesis.reasoningOut || 0) + (synthesis.collation?.reasoningOut ?? 0),
+    ...(batchSearchCalls !== undefined ? { claudeWebSearchCalls: batchSearchCalls } : {}),
     ...(job.provider === "openai"
       ? {
           ...(laneResults.every((result) => result.openaiCachedIn !== undefined && result.openaiCacheWriteIn !== undefined)
@@ -122,7 +129,7 @@ placeholders there), then re-run:
 // dedicated output folder so `--resume <newBatchId>` can never clobber the
 // original run's already-written summary/sources/lane files. Combining the
 // two runs is left to the user (see the guidance printed here and in
-// resumeBatch) rather than an automatic merge — see CLAUDE.md.
+// resumeBatch) rather than an automatic merge — see AGENTS.md.
 export async function resubmitFailedBatch(batchId: string): Promise<void> {
   const job = loadJob(batchId);
   const provider = getProvider(job.provider);

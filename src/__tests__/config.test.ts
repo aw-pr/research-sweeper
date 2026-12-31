@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { LANE_CONFIG, DEPTH_CONFIG, LANE_PREFIX } from "../config";
 
 const REQUIRED_LANES = ["financial", "frontier", "academic", "vc", "blogs", "tech"] as const;
-const REQUIRED_DEPTHS = ["shallow", "standard", "deep"] as const;
+const REQUIRED_DEPTHS = ["shallow", "standard", "deep", "mariana"] as const;
 
 describe("LANE_CONFIG", () => {
   it("loads all six canonical lanes from lanes.json", () => {
@@ -11,12 +11,11 @@ describe("LANE_CONFIG", () => {
     }
   });
 
-  it("each lane has label, outlets[], searchFocus, systemPrompt fields", () => {
+  it("each lane has label, searchFocus, systemPrompt fields", () => {
     for (const lane of REQUIRED_LANES) {
       const def = LANE_CONFIG[lane];
       expect(typeof def.label).toBe("string");
-      expect(Array.isArray(def.outlets)).toBe(true);
-      expect(def.outlets.every((o) => typeof o === "string")).toBe(true);
+      expect(def).not.toHaveProperty("outlets");
       expect(typeof def.searchFocus).toBe("string");
       expect(typeof def.systemPrompt).toBe("string");
       expect(def.label.length).toBeGreaterThan(0);
@@ -25,7 +24,7 @@ describe("LANE_CONFIG", () => {
 });
 
 describe("DEPTH_CONFIG", () => {
-  it("loads all three depths", () => {
+  it("loads all four depths", () => {
     for (const depth of REQUIRED_DEPTHS) {
       expect(DEPTH_CONFIG[depth]).toBeDefined();
     }

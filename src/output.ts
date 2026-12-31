@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { LANE_PREFIX } from "./config";
-import { TRUNCATION_MARKER } from "./stop-reason";
+import { STUB_MARKER, TRUNCATION_MARKER } from "./stop-reason";
 import { FileNames, Lane, LaneResult, SweepConfig } from "./types";
 
 const STUB_FILE_NAME = "_research-sweeper-stub.md";
@@ -39,11 +39,16 @@ export function findDegradedLanes(laneResults: LaneResult[]): DegradedLane[] {
 export function appendUpstreamLaneTruncationWarning(markdown: string, laneResults: LaneResult[]): string {
   if (markdown.includes(UPSTREAM_LANE_TRUNCATION_WARNING)) return markdown;
 
+  const name = (result: LaneResult) => `**${result.label}** (\`${result.lane}\`)`;
   const truncated = laneResults.filter((result) => result.truncated === true || result.narrative.includes(TRUNCATION_MARKER));
-  if (truncated.length === 0) return markdown;
+  const stubs = laneResults.filter((result) => result.stub === true || result.narrative.includes(STUB_MARKER));
+  if (truncated.length === 0 && stubs.length === 0) return markdown;
 
-  const affectedLanes = truncated.map((result) => `**${result.label}** (\`${result.lane}\`)`).join(", ");
-  return `${markdown}\n\n${UPSTREAM_LANE_TRUNCATION_WARNING}\n> Findings from ${affectedLanes} were cut off at the provider output limit and may be incomplete. Re-run those lanes before relying on this synthesis.`;
+  const lines = [
+    ...(truncated.length ? [`> Findings from ${truncated.map(name).join(", ")} were cut off at the provider output limit and may be incomplete. Re-run those lanes before relying on this synthesis.`] : []),
+    ...(stubs.length ? [`> ${stubs.map(name).join(", ")} returned only a stub (cut-off narrative, no model-reported sources). Re-run those lanes before relying on this synthesis.`] : []),
+  ];
+  return `${markdown}\n\n${UPSTREAM_LANE_TRUNCATION_WARNING}\n${lines.join("\n")}`;
 }
 
 export function computeFileNames(topic: string): FileNames {
@@ -66,6 +71,7 @@ function frontmatter(config: SweepConfig, slug: string, date: string, models?: {
   if (config.briefFile) lines.push(`brief_file: ${yamlSingleQuoted(safeBriefFileReference(config.briefFile))}`);
   if (models) {
     lines.push(`model_lane: ${models.lane}`);
+    if (config.collate) lines.push(`model_collation: ${config.collationModel ?? models.synthesis}`);
     lines.push(`model_synthesis: ${models.synthesis}`);
   }
   lines.push(`tags: [research-sweep, ${config.provider}, ${slug}]`, "---", "");
@@ -99,6 +105,7 @@ export function safeOutputDirReference(outputDir: string): string {
 function plannedOutputPaths(config: SweepConfig, slug: string, summaryName: string, sourcesName: string): string[] {
   const lanesDir = path.join(config.outputDir, "lanes");
   return [
+    ...(config.collate ? [path.join(config.outputDir, `collation-${slug}.md`)] : []),
     path.join(config.outputDir, `${summaryName}.md`),
     path.join(config.outputDir, `${sourcesName}.md`),
     ...config.lanes.map((lane) => path.join(lanesDir, `lane-${lane}-${slug}.md`)),
@@ -234,8 +241,9 @@ export function writeLaneFiles(
     lanesPaths.push(lanePath);
   }
 
+  const { writing: _writing, ...cacheConfig } = config;
   const outputConfig = {
-    ...config,
+    ...cacheConfig,
     outputDir: safeOutputDirReference(config.outputDir),
     ...(config.briefFile ? { briefFile: safeBriefFileReference(config.briefFile) } : {}),
   };
@@ -249,7 +257,7 @@ export function writeOutput(
   laneResults: LaneResult[],
   files: FileNames,
   synthesisModel?: string,
-  options: { allowOverwrite?: boolean } = {}
+  options: { allowOverwrite?: boolean; audit?: string; checkpoints?: string[] } = {}
 ): { summaryPath: string; sourcesPath: string; lanesPaths: string[] } {
   prepareOutputTarget(config, files, { allowOverwrite: options.allowOverwrite });
 
@@ -288,6 +296,13 @@ export function writeOutput(
     "utf-8"
   );
   fs.writeFileSync(sourcesPath, fm + sourcesBody, "utf-8");
+
+  if (options.audit) {
+    const auditPath = path.join(config.outputDir, `collation-${files.slug}.md`);
+    fs.writeFileSync(auditPath, options.audit, "utf-8");
+    console.log("Collation: " + auditPath);
+  }
+  for (const file of options.checkpoints ?? []) fs.rmSync(file, { force: true });
 
   const degraded = findDegradedLanes(laneResults);
   if (degraded.length > 0) {

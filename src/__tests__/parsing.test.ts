@@ -222,7 +222,6 @@ describe("parseLaneResponse", () => {
 describe("fallbackLaneResult", () => {
   const definition: LaneDefinition = {
     label: "Frontier",
-    outlets: [],
     searchFocus: "f",
     systemPrompt: "p",
   };

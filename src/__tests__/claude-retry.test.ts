@@ -8,7 +8,10 @@ const mockConstructorOptions: Record<string, unknown>[] = [];
 vi.mock("@anthropic-ai/sdk", () => {
   return {
     default: class MockAnthropic {
-      messages = { create: (params: unknown) => mockCreate(params) };
+      messages = {
+        create: (params: unknown) => mockCreate(params),
+        stream: (params: unknown) => ({ finalMessage: () => mockCreate(params) }),
+      };
       constructor(options: Record<string, unknown>) {
         mockConstructorOptions.push(options);
       }
@@ -48,7 +51,7 @@ function submitToolResponse() {
       {
         type: "tool_use",
         name: "submit_lane_findings",
-        input: { narrative: "narrative text", sources: [] },
+        input: { narrative: "narrative text", sources: [{ title: "Source", url: "https://example.com/s", date: "2026", outlet: "Example", significance: "test" }] },
       },
     ],
     usage: { input_tokens: 10, output_tokens: 5 },

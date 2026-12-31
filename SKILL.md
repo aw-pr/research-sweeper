@@ -21,13 +21,39 @@ Specifically:
 3. **Run sweep**: drive the secure CLI wrapper (see Command surface). Default mode is **batch** (submits and prints a `batchId`); add `--sync` for an immediate single-shot result. Always pass `--topic` (or a `--brief-file` whose `## Topic string` supplies it) plus `--from`, `--lanes`, `--depth` and `--folder`: any one missing drops the CLI to an interactive prompt that stalls in a non-interactive shell; redirect `< /dev/null` as a guard.
 4. **Poll / collect**: for batch runs, list with `./list-batches.sh` and collect a finished batch with `./run-secure-sweep.sh --resume <id> --provider <p>`.
 5. **Verify outputs exist**: check the output folder before reporting success.
-6. **Synthesise**: default synthesis model is `claude-opus-5-5`; override via `--synthesis-model`. Rebuild a report from cached lane data without re-fetching via `--re-synthesise <folder>`. A lane or synthesis call that hits `max_tokens` is flagged, not silently accepted: a truncated lane narrative is prefixed `[TRUNCATED at max_tokens — findings incomplete]`, and a truncated synthesis markdown carries a `> [!warning]` callout. Both are generated markers, so treat them as a cue to rerun with fewer lanes or a deeper tier.
+6. **Synthesise**: default synthesis model is `claude-opus-5-6`; override via `--synthesis-model`. Rebuild a report from cached lane data without re-fetching via `--re-synthesise <folder>`. A lane or synthesis call that hits `max_tokens` is flagged, not silently accepted: a truncated lane narrative is prefixed `[TRUNCATED at max_tokens — findings incomplete]`, and a truncated synthesis markdown carries a `> [!warning]` callout. Both are generated markers, so treat them as a cue to rerun with fewer lanes or a deeper tier.
+
+## Mariana deep
+
+Use `--depth mariana` (alias `mariana-deep`) for a decision paper when the reader needs an argument and an assessment of possible actions. For a survey of the evidence alone, use `deep`. Mariana requires `--provider claude --claude-auth api-key`. It is metered, supports batch and sync, and excludes subscription routes and `--test`. Six lanes are the default. Each gets eight requested search rounds and up to 25 retained sources.
+
+The defaults are Sonnet 5.6 research (40k output tokens per lane), Opus 5.6 evidence collation (64k) and Fable 5.2 final synthesis (96k). Both writing stages use high effort. These are ceilings including reasoning. The target is 8,000–12,000 words including tables, limited by evidence. Explicit model flags override the defaults. Batch mode waits on three sequential jobs with `--wait`. Without it, resume the original lane batch to run both writing stages.
+
+```bash
+./batch-search.sh --provider claude --claude-auth api-key \
+  --brief-file "prompts/decision.md" --from 2023 --to 2026 \
+  --depth mariana --folder decision-paper --wait
+```
+
+Mariana requires sourced, non-stub, untruncated lanes. The final writer gets the audit, original lane narratives and retained source register. The audit timeline is preserved exactly once. If fewer than three milestones can be dated, the audit must give a `NO_TIMELINE` reason. Check any omission before publication. Keep the executive thesis, decision criteria and limits visible. Use short inline source links, expandable evidence and decision tables. A link matching the register does not prove the claim. Check pivotal claims against the originals.
+
+Graphviz `dot` on PATH is optional. A bounded process or decision diagram carries a versioned specification and renders as a square navy SVG. Without Graphviz the specification and text alternative survive for downstream rendering. Invalid or duplicate diagrams fail validation. Mermaid is reserved for the interactive chronology. Before publishing, verify both diagram and chronology, open evidence panels and sample milestone-to-source links on desktop and mobile. Keep the audit and checkpoints private. Only the final paper is a `summary-*.md`. Standard and deep sweeps may also include one such diagram where the evidence describes a bounded process or a run of yes/no decisions. There an invalid or extra diagram is dropped with a warning and the summary is still written.
+
+## Evidence-led framing
+
+Choose lanes, sources and methods to match the brief. Default lanes specify no outlets. Leave familiar studies out of new briefs unless explicitly requested or central to the question. Seek independent datasets and check for corrections or newer comparable editions within the cutoff. Preserve historical baselines. Ask for checkable expertise or direct access, original evidence, methods and limitations. Use unsupported commentary only as a lead. Keep first-hand reports scoped to the case and seek independent evidence before generalising. Source notes reach synthesis even without collation. These are prompt instructions, not automated verification. Seek local and original-language evidence where relevant, including material that could overturn the starting premise. Treat lengths and counts as guidance. Keep real consensus, uncertainty and qualitative findings visible. Model context cannot substitute for missing evidence. Mariana may recommend waiting or conclude that a general framework is unwarranted.
+
+Collation checks repeated hosts and passages, shared underlying evidence, missing perspectives, unsupported claims and sensitivity to dominant sources. A shared host can contain independent studies. The writer receives the original evidence before the provisional audit and checks it independently.
+
+## Optional evidence collation
+
+Add `--collate` when many sources quote the same study or figures conflict. This adds one model pass on the same provider and auth route, including on `--re-synthesise`. It uses the synthesis model unless `--collation-model <id>` selects another (and enables collation). Normal depths retain their usual length and use one writing pass by default. For batch runs select the option at submission. A second writing batch adds cost and latency.
+
+The audit groups dependent sources, identifies possible repeated wording and preserves counterevidence. A shared passage is a lead, never proof of dependence. The final writer checks the audit against the original lanes. Review `collation-<slug>.md` alongside the final summary. The lane cache retains the option. Each pending pass saves a hidden checkpoint in the output directory so resuming an interrupted poll with unchanged inputs reuses its batch ID. Incomplete passes stop before publication. Keep checkpoints private and inspect them before removing one to pay for a fresh attempt.
 
 ## Command surface
 
-> The in-process MCP server was **retired on 2026-06-08**: it launched with an empty environment, never called `op-fetch`, and could not authenticate any provider. The secure CLI wrappers below are the only supported surface. Do not reintroduce the MCP.
-
-Run from the `research-sweeper` repo root. The secure wrappers resolve API keys headlessly via the 1Password service account (see Auth & billing safety).
+Run from the `research-sweeper` repo root. The secure wrappers are the supported surface: they resolve keys through `op-fetch` when 1Password is configured and fall back to `.env`/`.env.local` when it is not (see Auth & billing safety).
 
 **Provider routes:**
 
@@ -36,9 +62,9 @@ Run from the `research-sweeper` repo root. The secure wrappers resolve API keys 
 | Claude (default) / OpenAI | `npm run sweep:secure -- [--provider openai] ...` |
 | Gemini | `npm run sweep:secure:gemini -- ...` |
 
-**Common flags** (these map 1:1 to the old tool arguments):
+**Common flags:**
 
-`--topic "<string>"` (required unless `--brief-file` supplies it) · `--brief-file <path>` · `--depth shallow|standard|deep` (5 / 10 / 25 sources) · `--lanes financial,frontier,academic,vc,blogs,tech` (all six is only the interactive prompt's default) · `--from <year>` / `--to <year>` · `--folder <name>` · `--synthesis-model <model>` · `--overwrite` · `--sync` (single-shot; omit for batch).
+`--topic "<string>"` (required unless `--brief-file` supplies it) · `--brief-file <path>` · `--depth shallow|standard|deep|mariana` (5 / 10 / 25 / 25 sources) · `--lanes financial,frontier,academic,vc,blogs,tech` (all six is only the interactive prompt's default) · `--from <year>` / `--to <year>` · `--folder <name>` · `--synthesis-model <model>` · `--overwrite` · `--sync` (single-shot; omit for batch).
 
 Example: deep Claude batch:
 
@@ -55,7 +81,9 @@ npm run sweep:secure -- --topic "…" --brief-file prompts/x.md \
 | List / poll batches | `./list-batches.sh` |
 | Collect a finished batch | `./run-secure-sweep.sh --resume <id> --provider <claude\|openai\|gemini>` |
 | List completed sweeps + token cost | `npx ts-node research-sweep.ts --stats` |
-| Re-synthesise from cached lanes (no re-fetch) | `npx ts-node research-sweep.ts --re-synthesise <folder>` |
+| Re-synthesise from cached lanes (no re-fetch) | `./run-secure-sweep.sh --provider claude --claude-auth api-key --re-synthesise <folder>` |
+| Re-run a stub or thin lane, then re-synthesise | `./run-secure-sweep.sh --provider claude --claude-auth api-key --re-synthesise <folder> --rerun-lanes <lane[,lane]>` |
+| The same for an OpenAI or Gemini folder | swap in `--provider openai --openai-auth api-key` or `--provider gemini --gemini-auth api-key`; the explicit auth flag stops detection refusing to guess when a subscription credential is also present |
 | Collect API batch and re-synthesise on subscription auth | `./run-secure-sweep.sh --provider openai --re-synthesise <folder> --from-batch <id> --openai-auth codex` |
 | Auth check | `npm run auth:check` (or `npm run auth:check:secure`) |
 
@@ -66,9 +94,9 @@ npm run sweep:secure -- --topic "…" --brief-file prompts/x.md \
 | Claude Max/Pro OAuth sync | `./run-secure-sweep.sh --sync --provider claude --claude-auth claude-oauth ...` |
 | OpenAI Codex sync | `./run-secure-sweep.sh --sync --provider openai --openai-auth codex ...` |
 | Gemini OAuth sync (GCP-billed) | `./run-secure-sweep.sh --sync --provider gemini --gemini-auth gemini-oauth ...` |
-| Gemini API-key batch | `npm run sweep:gemini -- ...` (needs paid-tier billing) |
+| Gemini API-key batch | `npm run sweep:secure:gemini -- ...` (needs paid-tier billing) |
 
-Output lands under `RESEARCH_SWEEPER_OUTPUT_DIR`, one folder per topic slug; deep and standard summaries include a Mermaid timeline section. **The intended destination is the Obsidian vault research folder (`~/obsidian/research/`), not the repo.** The CLI's built-in default is repo-local `output/` so a fresh clone runs without writing outside the checkout, so the vault path is set in the gitignored `.env` at the repo root:
+Output lands under `RESEARCH_SWEEPER_OUTPUT_DIR`, one folder per topic slug; deep and standard summaries include a Mermaid timeline section. **The intended destination is usually an Obsidian vault folder, not the repo.** The CLI's built-in default is repo-local `output/` so a fresh clone runs without writing outside the checkout, so the vault path is set in the gitignored `.env` or `.env.local` at the repo root:
 
 ```
 RESEARCH_SWEEPER_OUTPUT_DIR=/absolute/path/to/obsidian/research
@@ -78,13 +106,9 @@ Before launching a sweep, confirm that line exists and holds an absolute path: `
 
 ## Auth & billing safety
 
-### Headless auth (service account, no biometrics)
+### Headless auth
 
-The secure wrappers resolve every `op://` ref through `op-fetch`, which sources a 1Password **service-account token** from `$OP_SERVICE_ACCOUNT_ENV` (default `~/.config/op/service-account.env`, chmod 600). This means the secure routes run **unattended: no `op signin`, no biometric prompt**. An empty `op whoami` (the interactive *user-account* session) does NOT block them; the service account is a separate credential. If a secure route fails with `OP_SERVICE_ACCOUNT_TOKEN not set and <file> not readable`, that token file is the thing to restore, not a desktop unlock.
-
-### Why the CLI, not the MCP
-
-The retired MCP server was launched with an empty environment and never called `op-fetch`, so it had no working auth for **any** provider: Gemini, Claude and OpenAI sweeps through it all failed with `<provider> auth not configured`. Every secret-backed sweep goes through the secure wrapper, which resolves keys headlessly via the service account above: `npm run sweep:secure -- ...` (Claude/OpenAI) or `npm run sweep:secure:gemini -- ...`.
+Every secret-backed sweep goes through a secure wrapper: `npm run sweep:secure -- ...` (Claude/OpenAI) or `npm run sweep:secure:gemini -- ...`. With 1Password configured, the wrappers resolve each named `op://` ref through `op-fetch`, which authenticates as a service account and so runs **unattended: no `op signin`, no biometric prompt**. An empty `op whoami` (the interactive *user-account* session) does NOT block them; the service account is a separate credential. If a secure route fails with `OP_SERVICE_ACCOUNT_TOKEN not set`, the service-account setup is the thing to restore, not a desktop unlock. Without `op-fetch` on `PATH` the wrappers say so on stderr and run the command directly, with keys read from `.env`/`.env.local`.
 
 ### Billing-route guards
 
@@ -104,30 +128,11 @@ For Gemini: on `--gemini-auth gemini-oauth`, `run-secure-sweep.sh` injects no Ge
 
 **Claude 429s and other transients are handled too:** sync lane and synthesis calls on the API-key route retry 429/500/502/503/529 with backoff before degrading a lane, honouring the response's `retry-after` header on 429. This is not Gemini-only behaviour.
 
-## Quality rules (synthesis pass)
+## Reading the result
 
-Apply these to every report the synthesis step produces:
+The synthesis model writes the report inside the CLI; this skill does not edit it. Sourcing, recency and style rules (British English, no em dashes, no AI-tell vocabulary) are part of the prompts in `src/prompts.ts` and the per-depth `synthGuide` in `config/depths.json`, so change them there, not by rewriting a finished summary.
 
-1. **Every claim needs a source.** No unsourced assertions in the report body.
-2. **Cross-reference.** If only one source supports a claim, flag it as unverified rather than presenting it as fact.
-3. **Recency matters.** Prefer sources from the last 12 months unless the topic is intentionally historical. Note publication dates inline where it changes the weight of the claim.
-4. **Acknowledge gaps.** If a sub-question returned weak or no evidence, say so in the report rather than padding around it.
-5. **No hallucination.** "Insufficient data found" beats a confident guess.
-6. **Separate fact from inference.** Label estimates, projections, and opinions explicitly, so they do not sit alongside cited facts unmarked.
-
-## Banned phrases (synthesis pass)
-
-The synthesis output is prose, so the iTone hard rules apply. Delete and rewrite any of these on sight:
-
-- "in today's rapidly evolving landscape" / "rapidly changing world"
-- "game-changer", "cutting-edge", "revolutionary"
-- "here's why this matters" as a standalone bridge
-- AI tell-tales: "delve", "it's worth noting", "in conclusion", "fascinating", "certainly"
-- bait questions or rhetorical questions as section headers
-- generic AI throat-clearing that delays the point
-- closing question added only to juice engagement
-
-British English, no em dashes, to match the rest of the iTone surface.
+When reporting a run back, check for the generated markers before describing the findings: `[TRUNCATED at max_tokens — findings incomplete]`, `[INCOMPLETE — lane returned a stub; re-run this lane]`, the summary's upstream-lane warning, and any thin-lane warning printed at collection. Name the affected lanes and offer `--rerun-lanes` instead of presenting a partial report as complete.
 
 ## Source of truth
 

@@ -234,7 +234,12 @@ Target: ${target}
   const results = await Promise.all(checks);
   results.forEach(printResult);
 
-  const failures = results.filter((result) => result.state !== "ok");
+  const passed = results.filter((result) => result.state === "ok");
+  // A full sweep needs one working route, not all six: on the catch-all target
+  // an unconfigured route is reported as MISS but only a route that was
+  // configured and rejected, or no usable route at all, fails the check.
+  const failures = target === "all" && passed.length > 0 ? results.filter((result) => result.state === "failed") : results.filter((result) => result.state !== "ok");
+  if (target === "all") console.log(`\n${passed.length} of ${results.length} routes usable.`);
   if (failures.length > 0) {
     throw new Error(`Auth check failed for: ${failures.map((item) => item.name).join(", ")}`);
   }

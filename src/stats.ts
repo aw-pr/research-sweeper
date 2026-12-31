@@ -39,14 +39,17 @@ const MODEL_PRICING: Record<Provider, Record<string, ModelPricing>> = {
     // Sonnet 5's launch $2/$10 became the standard price; its newer tokenizer
     // emits ~30% more tokens per unit text than 4-6.
     "claude-sonnet-5": { inPer1M: 2.0, outPer1M: 10.0, cachedInPer1M: 0.2 },
+    "claude-sonnet-5-6": { inPer1M: 2.0, outPer1M: 10.0, cachedInPer1M: 0.2 },
     "claude-sonnet-5-5": { inPer1M: 2.0, outPer1M: 10.0, cachedInPer1M: 0.2 },
     "claude-opus-4-5": { inPer1M: 5.0, outPer1M: 25.0 },
     "claude-opus-4-7": { inPer1M: 5.0, outPer1M: 25.0 },
     "claude-opus-4-8": { inPer1M: 5.0, outPer1M: 25.0 },
     "claude-opus-5": { inPer1M: 5.0, outPer1M: 25.0 },
+    "claude-opus-5-6": { inPer1M: 4.0, outPer1M: 20.0, cachedInPer1M: 0.2 },
     "claude-opus-5-5": { inPer1M: 4.0, outPer1M: 20.0, cachedInPer1M: 0.2 },
     "claude-fable-5": { inPer1M: 10.0, outPer1M: 50.0 },
     "claude-fable-5-1": { inPer1M: 10.0, outPer1M: 50.0 },
+    "claude-fable-5-2": { inPer1M: 8.0, outPer1M: 40.0, cachedInPer1M: 0.2 },
   },
   openai: {
     // List (non-batch) rates. computeRunCost applies the published 50% Batch
@@ -122,6 +125,21 @@ export function generateRunId(config: SweepConfig, mode: "sync" | "batch"): stri
 const CACHE_WRITE_MULT = 1.25;
 const CACHE_READ_MULT = 0.10;
 const OPENAI_WEB_SEARCH_PER_CALL_USD = 0.01;
+// $10 per 1,000 searches, charged per search with no Batch API discount.
+const CLAUDE_WEB_SEARCH_PER_CALL_USD = 0.01;
+
+// Search count to bill for a Claude run, or undefined when no fee applies
+// (other providers, the OAuth route) or a lane did not report its count.
+export function claudeWebSearchCalls(
+  config: SweepConfig,
+  authMode: RunStats["authMode"] | null,
+  laneResults: LaneResult[]
+): number | undefined {
+  if (config.provider !== "claude" || authMode !== "api_key") return undefined;
+  if (config.noSearch) return 0;
+  if (!laneResults.every((result) => result.searchesFired !== undefined)) return undefined;
+  return laneResults.reduce((sum, result) => sum + (result.searchesFired || 0), 0);
+}
 
 // Usage arrives from provider responses and batch payloads. Ignore malformed
 // optional telemetry rather than letting a negative/NaN/Infinity cache count
@@ -146,6 +164,17 @@ export function computeRunCost(
   isBatch: boolean,
   synthesisBatched: boolean = isBatch
 ): number | null {
+  if (tokens.collation) {
+    const { collation, ...base } = tokens;
+    const rest = computeRunCost(provider, base, models, isBatch, synthesisBatched);
+    const audit = computeRunCost(provider, {
+      lanesIn: 0, lanesOut: 0, synthesisIn: collation.tokensIn, synthesisOut: collation.tokensOut,
+      totalIn: collation.tokensIn, totalOut: collation.tokensOut,
+      openaiSynthesisCachedIn: collation.openaiCachedIn,
+      openaiSynthesisCacheWriteIn: collation.openaiCacheWriteIn,
+    }, { lane: models.lane, synthesis: collation.model }, false, collation.batched);
+    return rest === null || audit === null ? null : Math.round((rest + audit) * 1e6) / 1e6;
+  }
   const lanePricing = lookupPricing(provider, models.lane);
   const synthesisPricing = lookupPricing(provider, models.synthesis);
   if (!lanePricing || !synthesisPricing) return null;
@@ -180,7 +209,8 @@ export function computeRunCost(
   // Responses usage.output_tokens already includes reasoning tokens. Retain
   // reasoningOut as a quality/effort signal, but never charge it twice.
   const openaiWebSearchCost = provider === "openai" ? nonNegativeFinite(tokens.openaiWebSearchCalls) * OPENAI_WEB_SEARCH_PER_CALL_USD : 0;
-  return Math.round((laneCost + synthesisCost + cacheCreate + cacheRead + openaiWebSearchCost) * 1_000_000) / 1_000_000;
+  const claudeWebSearchCost = provider === "claude" ? nonNegativeFinite(tokens.claudeWebSearchCalls) * CLAUDE_WEB_SEARCH_PER_CALL_USD : 0;
+  return Math.round((laneCost + synthesisCost + cacheCreate + cacheRead + openaiWebSearchCost + claudeWebSearchCost) * 1_000_000) / 1_000_000;
 }
 
 function openAICostEstimateNotes(tokens: TokenBreakdown): string[] | undefined {
@@ -223,6 +253,9 @@ export function buildRunStats(
   const provider = getProvider(config.provider);
   const models = provider.getModels(config, mode);
   const unpricedModels = warnUnpricedModels(config.provider, models);
+  if (tokens.collation && !lookupPricing(config.provider, tokens.collation.model) && !unpricedModels.includes(tokens.collation.model)) {
+    unpricedModels.push(tokens.collation.model);
+  }
   return {
     runId: generateRunId(config, mode),
     timestamp: new Date().toISOString(),

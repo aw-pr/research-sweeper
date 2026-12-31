@@ -1,9 +1,9 @@
-# Research Brief: Quantum Computing Advances — State of the Field 2025–2026
+# Research Brief: Quantum Computing Advances: State of the Field 2025–2026
 
 ## Topic string (paste into --topic)
 
 ```
-Quantum computing advances, quantum advantage benchmarks, real-world applications, and programming interfaces for business and consumer use — April 2025 to April 2026
+Quantum computing advances, quantum advantage benchmarks, real-world applications, and programming interfaces for business and consumer use, April 2025 to April 2026
 ```
 
 ## Sub-questions for synthesis to address

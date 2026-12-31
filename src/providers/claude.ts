@@ -1,19 +1,22 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ClaudeAuthMode, detectClaudeAuthMode, requireApiKeyModeOrThrow } from "../auth/detect";
-import { DEPTH_CONFIG, LANE_CONFIG } from "../config";
+import { MARIANA_MODELS, DEPTH_CONFIG, LANE_CONFIG } from "../config";
 import { fallbackLaneResult, parseLaneResponse } from "../parsing";
 import { supportsEffort } from "../claude-capabilities";
 import { claudeLaneToolConfig, countClaudeSearches, extractClaudeLaneRaw, harvestClaudeSearchSources, mergeLaneSources } from "../lane-schema";
 import { buildLanePrompt, buildSynthesisPrompt, buildLaneSystemPrefix } from "../prompts";
 import { envModel, registryModel } from "../model-registry";
 import { withTransientRetry } from "../retry";
+import { monitorOperation, observeBatchItem } from "../finops-monitor";
 import {
   appendSynthesisTruncationWarning,
   classifyStopReason,
+  isLaneStub,
+  markNarrativeStub,
   markNarrativeTruncated,
   REFUSAL_NARRATIVE,
 } from "../stop-reason";
-import { assembleLaneResult, emptyLaneResult, finalizeLaneResults } from "../batch-collect";
+import { assembleLaneResult, emptyLaneResult, finalizeLaneResults, warnLaneStub } from "../batch-collect";
 import { BatchLaneFailure, BatchStatus, Lane, LaneResult, ProviderAdapter, ProviderModels, SweepConfig, UsageCounts } from "../types";
 
 // Model-ID pinning policy (checked against platform.claude.com/docs, 2026-07):
@@ -33,10 +36,10 @@ import { BatchLaneFailure, BatchStatus, Lane, LaneResult, ProviderAdapter, Provi
 // import) still applies. A model bump is then a registry edit, not a code
 // change; the constants only matter when no registry is configured.
 const FALLBACK_LANE_MODEL_HAIKU = "claude-haiku-4-5-20251001";
-const FALLBACK_LANE_MODEL_SONNET = "claude-sonnet-5-5";
+const FALLBACK_LANE_MODEL_SONNET = "claude-sonnet-5-6";
 // Synthesis is a single reasoning-dominated call per sweep, so it runs a tier
 // above the lanes. The high-volume lanes are unaffected by its override.
-const FALLBACK_SYNTHESIS_MODEL = "claude-opus-5-5";
+const FALLBACK_SYNTHESIS_MODEL = "claude-opus-5-6";
 
 export function haikuLaneModel(): string {
   return envModel("LANE_MODEL_HAIKU") ?? registryModel("claude", "haiku") ?? FALLBACK_LANE_MODEL_HAIKU;
@@ -48,6 +51,7 @@ export function sonnetLaneModel(): string {
 
 // --synthesis-model (config.synthesisModel) still outranks everything.
 export function synthesisModel(config: SweepConfig): string {
+  if (config.depth === "mariana") return config.synthesisModel ?? MARIANA_MODELS.synthesis;
   return config.synthesisModel || envModel("SYNTHESIS_MODEL") || registryModel("claude", "opus") || FALLBACK_SYNTHESIS_MODEL;
 }
 
@@ -93,6 +97,7 @@ type ClaudeSdkMessage =
   | { type: string; [key: string]: unknown };
 
 function resolveLaneModel(config: SweepConfig): string {
+  if (config.depth === "mariana" && !config.laneModel) return MARIANA_MODELS.lane;
   if (config.laneModel === "sonnet") return sonnetLaneModel();
   if (config.laneModel === "haiku") return haikuLaneModel();
   return config.depth === "deep" ? sonnetLaneModel() : haikuLaneModel();
@@ -171,10 +176,19 @@ export function buildLaneRequestParams(config: SweepConfig, lane: Lane): Record<
 // thinking config or budget_tokens, and omitting it runs adaptive thinking.
 export const SYNTHESIS_EFFORT = "high";
 
+// Thinking is billed inside output_tokens; this is the share of the output cap
+// it consumed, which is what explains a synthesis truncated well short of its
+// word target.
+export function claudeThinkingTokens(usage: unknown): number {
+  return (usage as { output_tokens_details?: { thinking_tokens?: number } } | null)?.output_tokens_details?.thinking_tokens ?? 0;
+}
+
 export function buildSynthesisRequestParams(config: SweepConfig, laneResults: LaneResult[], sourcesName: string, model: string): Record<string, unknown> {
   return {
     model,
-    max_tokens: DEPTH_CONFIG[config.depth].synthesisMaxTokens,
+    max_tokens: config.writing?.stage === "collation" && config.depth === "mariana"
+      ? DEPTH_CONFIG.mariana.collationMaxTokens
+      : DEPTH_CONFIG[config.depth].synthesisMaxTokens,
     ...(supportsEffort(model) ? { output_config: { effort: SYNTHESIS_EFFORT } } : {}),
     // Deliberately uncached: the synthesis prompt has no shared prefix
     // across a sweep (see stats.ts), so a cache_control breakpoint here
@@ -304,7 +318,7 @@ export class ClaudeProvider implements ProviderAdapter {
     return mode === "api_key" ? this.runLaneViaApi(config, lane) : this.runLaneViaClaudeOAuth(config, lane);
   }
 
-  async runSynthesis(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number }> {
+  async runSynthesis(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number; reasoningOut?: number }> {
     const mode = this.resolveAuthMode(config);
     return mode === "api_key"
       ? this.runSynthesisViaApi(config, laneResults, sourcesName)
@@ -323,7 +337,11 @@ export class ClaudeProvider implements ProviderAdapter {
 
       const createFn = client.messages.create.bind(client.messages) as unknown as (params: Record<string, unknown>) => Promise<ClaudeMessageLike>;
 
-      let response = await withClaudeRetry(definition.label, () => createFn(requestParams));
+      const send = () => {
+        const attempt = monitorOperation("anthropic", "lane", requestParams.model, "standard");
+        return withClaudeRetry(definition.label, () => attempt(() => createFn(requestParams)));
+      };
+      let response = await send();
 
       // pause_turn: the server-side web_search loop hit its internal round
       // cap (default 10) and can be resumed by resending the paused
@@ -335,7 +353,7 @@ export class ClaudeProvider implements ProviderAdapter {
       while (classifyStopReason(response.stop_reason) === "pause_turn" && continuations < MAX_PAUSE_TURN_CONTINUATIONS) {
         continuations++;
         messages.push({ role: "assistant", content: response.content });
-        response = await withClaudeRetry(definition.label, () => createFn(requestParams));
+        response = await send();
       }
 
       const content = response.content;
@@ -366,12 +384,14 @@ export class ClaudeProvider implements ProviderAdapter {
         return { ...fallback, cacheCreateIn, cacheReadIn, truncated: truncated || undefined };
       }
 
-      const narrative = truncated ? markNarrativeTruncated(parsed.narrative) : parsed.narrative;
+      const stub = !truncated && isLaneStub(parsed.narrative, parsed.sources.length);
+      if (stub) warnLaneStub(definition.label);
+      const narrative = truncated ? markNarrativeTruncated(parsed.narrative) : stub ? markNarrativeStub(parsed.narrative) : parsed.narrative;
       const sources = mergeLaneSources(parsed.sources, harvestClaudeSearchSources(content));
       const searchLabel = config.noSearch ? "no search" : `${searchesFired} search${searchesFired !== 1 ? "es" : ""}`;
       const cacheLabel = cacheCreateIn || cacheReadIn ? `, cache ${cacheCreateIn.toLocaleString()} w / ${cacheReadIn.toLocaleString()} r` : "";
       console.log(`  [${definition.label}] Complete — ${sources.length} sources, ${searchLabel} (${tokensIn.toLocaleString()} in / ${tokensOut.toLocaleString()} out${cacheLabel}${continuationLabel})`);
-      return { lane, label: definition.label, sources, narrative, model_context: parsed.model_context, parseMode: parsed.parseMode, rawText, tokensIn, tokensOut, cacheCreateIn, cacheReadIn, model, searchesFired, truncated: truncated || undefined };
+      return { lane, label: definition.label, sources, narrative, model_context: parsed.model_context, parseMode: parsed.parseMode, rawText, tokensIn, tokensOut, cacheCreateIn, cacheReadIn, model, searchesFired, truncated: truncated || undefined, ...(stub ? { stub: true } : {}) };
     } catch (error) {
       console.error(`  [${definition.label}] Error:`, error);
       return { lane, label: definition.label, sources: [], narrative: `Error during sweep: ${error}`, rawText: "", tokensIn: 0, tokensOut: 0, model };
@@ -425,15 +445,19 @@ export class ClaudeProvider implements ProviderAdapter {
     }
   }
 
-  private async runSynthesisViaApi(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number }> {
+  private async runSynthesisViaApi(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number; reasoningOut?: number }> {
     const client = this.getClient();
     console.log("\n  [Synthesis] Assembling research brief...");
     const params = buildSynthesisRequestParams(config, laneResults, sourcesName, this.getModels(config, "sync").synthesis);
-    const response = await withClaudeRetry("Synthesis", () =>
-      client.messages.create(params as unknown as Anthropic.MessageCreateParamsNonStreaming)
-    );
+    // Streamed so the synthesis cap is not bound by the SDK's refusal of
+    // non-streaming requests it expects to outlast ten minutes.
+    const attempt = monitorOperation("anthropic", "synthesis", params.model, "stream");
+    const response = await withClaudeRetry("Synthesis", () => attempt(() =>
+      client.messages.stream(params as unknown as Anthropic.MessageStreamParams).finalMessage()
+    ));
     let markdown = response.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
     const stopClass = classifyStopReason(response.stop_reason);
+    if (stopClass === "pause_turn") throw new Error("Synthesis paused before completion");
     if (stopClass === "refusal") {
       throw new Error("Synthesis refused by Claude (stop_reason: refusal).");
     }
@@ -441,11 +465,13 @@ export class ClaudeProvider implements ProviderAdapter {
       console.warn("  [Synthesis] Warning: response truncated at max_tokens — synthesis incomplete");
       markdown = appendSynthesisTruncationWarning(markdown);
     }
-    console.log(`  [Synthesis] Complete (${response.usage.input_tokens.toLocaleString()} in / ${response.usage.output_tokens.toLocaleString()} out)`);
-    return { markdown, tokensIn: response.usage.input_tokens, tokensOut: response.usage.output_tokens };
+    const reasoningOut = claudeThinkingTokens(response.usage);
+    const reasoningLabel = reasoningOut ? `, ${reasoningOut.toLocaleString()} thinking` : "";
+    console.log(`  [Synthesis] Complete (${response.usage.input_tokens.toLocaleString()} in / ${response.usage.output_tokens.toLocaleString()} out${reasoningLabel})`);
+    return { markdown, tokensIn: response.usage.input_tokens, tokensOut: response.usage.output_tokens, reasoningOut };
   }
 
-  private async runSynthesisViaClaudeOAuth(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number }> {
+  private async runSynthesisViaClaudeOAuth(config: SweepConfig, laneResults: LaneResult[], sourcesName: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number; reasoningOut?: number }> {
     console.log("\n  [Synthesis] Assembling research brief (claude-oauth)...");
     const query = await this.getQueryFn();
     const model = this.getModels(config, "sync").synthesis;
@@ -513,16 +539,19 @@ export class ClaudeProvider implements ProviderAdapter {
     return batch.id;
   }
 
-  async collectBatchSynthesisResult(batchId: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number }> {
+  async collectBatchSynthesisResult(batchId: string): Promise<{ markdown: string; tokensIn: number; tokensOut: number; reasoningOut?: number }> {
     if (this.authMode === "claude_oauth") {
       requireApiKeyModeOrThrow("claude", this.authMode);
     }
     const client = this.getClient();
     for await (const item of await client.messages.batches.results(batchId)) {
-      if (item.custom_id === "synthesis" && item.result.type === "succeeded") {
+      if (item.custom_id !== "synthesis") continue;
+      await observeBatchItem("anthropic", "synthesis", batchId, item);
+      if (item.result.type === "succeeded") {
         const message = item.result.message;
         let markdown = message.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n");
         const stopClass = classifyStopReason(message.stop_reason);
+        if (stopClass === "pause_turn") throw new Error(`Synthesis batch ${batchId} paused before completion`);
         if (stopClass === "refusal") {
           throw new Error(`Synthesis batch ${batchId} refused by Claude (stop_reason: refusal).`);
         }
@@ -530,7 +559,7 @@ export class ClaudeProvider implements ProviderAdapter {
           console.warn("  [Synthesis] Warning: batch response truncated at max_tokens — synthesis incomplete");
           markdown = appendSynthesisTruncationWarning(markdown);
         }
-        return { markdown, tokensIn: message.usage.input_tokens, tokensOut: message.usage.output_tokens };
+        return { markdown, tokensIn: message.usage.input_tokens, tokensOut: message.usage.output_tokens, reasoningOut: claudeThinkingTokens(message.usage) };
       }
     }
     throw new Error("Synthesis batch result not found or failed");
@@ -568,6 +597,7 @@ export class ClaudeProvider implements ProviderAdapter {
         console.warn(`  [${lane}] Unknown lane in batch result — skipping (likely a stale batch from before a rename)`);
         continue;
       }
+      await observeBatchItem("anthropic", "lane", batchId, item, submittedModel);
       if (item.result.type !== "succeeded") {
         laneResultMap.set(lane, emptyLaneResult(lane, definition.label, `Batch result: ${item.result.type}`, fallbackModel));
         continue;
@@ -603,6 +633,7 @@ export class ClaudeProvider implements ProviderAdapter {
         searchesFired,
         cacheCreateIn,
         cacheReadIn,
+        reasoningOut: claudeThinkingTokens(message.usage),
         truncated,
         harvestedSources: harvestClaudeSearchSources(content),
       }));
